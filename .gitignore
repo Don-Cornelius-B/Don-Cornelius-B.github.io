@@ -25,3 +25,7 @@ coverage/
 # Local environment files
 .env
 .env.local
+Plans/
+
+# Claude / planning (local only)
+Claude outputs/
