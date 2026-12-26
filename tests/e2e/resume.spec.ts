@@ -21,7 +21,7 @@ test.describe('recruiter page (JavaScript disabled)', () => {
     // No empty, hash-only, javascript: or non-https external links.
     for (const a of await page.locator('main a').all()) {
       const href = (await a.getAttribute('href')) ?? '';
-      expect(href, 'link href').toMatch(/^(https:\/\/|mailto:|\/Don_Cornelius_B_Resume\.pdf$)/);
+      expect(href, 'link href').toMatch(/^(https:\/\/|mailto:|\/Don_Cornelius_B_Resume\.pdf$|\/city\/$)/);
       expect((await a.innerText()).trim().length, `link text for ${href}`).toBeGreaterThan(0);
     }
 

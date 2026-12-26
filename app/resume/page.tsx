@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { content } from '@/content';
 import { publicContent } from '@/content/publish';
 import { collectUnconfirmed } from '@/content/todo';
+import { SwitchMode } from '@/components/ui/SwitchMode';
 import { ExternalLink, GameList, ProjectCard, Section } from '@/components/resume/sections';
 
 const view = publicContent(content);
@@ -21,6 +22,9 @@ if (unconfirmed.length > 0) {
 export default function ResumePage() {
   return (
     <main id="main" className="mx-auto max-w-3xl bg-white px-5 py-8 font-sans text-slate-900 sm:px-8 sm:py-12 print:max-w-none print:px-0 print:py-0">
+      <div className="mb-6 flex justify-end print:hidden">
+        <SwitchMode current="recruiter" tone="light" />
+      </div>
       <header>
         <h1 className="text-3xl font-bold tracking-tight">{profile.name}</h1>
         <p className="mt-1 text-lg text-slate-700">{profile.role}</p>

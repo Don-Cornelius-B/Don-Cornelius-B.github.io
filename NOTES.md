@@ -20,3 +20,7 @@
 
 ## Phase 10 reminder
 - Mobile Lighthouse performance on /resume is ~76-91 (accepted for now): the cost is ~140 KB of Next/React runtime JS (TBT). Revisit in Phase 10; do not strip scripts without checking navigation.
+
+## Phase 3 notes
+- Saved choice key `portfolio-mode` (`lib/mode.ts`). Only the gate buttons and the switch button save it; direct visits to /city or /resume never change it.
+- `/` has a small inline script (redirect for returning visitors, explorer only when WebGL exists). `/city` is a placeholder until Phase 4.
