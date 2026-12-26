@@ -29,3 +29,10 @@ Plans/
 
 # Claude / planning (local only)
 Claude outputs/
+
+# Build / test output
+screenshots/
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts
