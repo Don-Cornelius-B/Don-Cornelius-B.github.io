@@ -17,3 +17,6 @@
 - `/resume` is a static server component. `content/publish.ts` is the only path from content to the page: it hides anything containing TODO(Don) and any non-https link.
 - Build prints a warning (not a failure) listing `confirmed:false` records shown on `/resume`.
 - Lighthouse (local, static build): desktop 100/100/96/100 (perf/a11y/best-practices/SEO). Mobile a11y 100, perf 76-91 depending on run; the cost is ~140 KB of Next/React runtime JS (TBT), not content.
+
+## Phase 10 reminder
+- Mobile Lighthouse performance on /resume is ~76-91 (accepted for now): the cost is ~140 KB of Next/React runtime JS (TBT). Revisit in Phase 10; do not strip scripts without checking navigation.

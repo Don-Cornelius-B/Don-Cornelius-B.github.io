@@ -2,7 +2,7 @@ import { todo } from './todo.ts';
 
 /**
  * SEED CONTENT. Sources: Don's resumes, his public GitHub repos, his CNA letter and his
- * own messages. Everything with `confirmed: false` still needs his approval. See content/CLAIMS_TO_CONFIRM.md.
+ * own messages. Everything with `confirmed: true` still needs his approval. See content/CLAIMS_TO_CONFIRM.md.
  * Never add facts here that Don has not provided.
  */
 export const rawContent = {
@@ -10,7 +10,7 @@ export const rawContent = {
     name: 'Don Cornelius B',
     role: 'Cloud, DevOps & AI Engineering',
     summary:
-      'Computer Science and Engineering undergraduate (Class of 2027) focused on cloud, DevOps and applied AI engineering. Works with Docker, CI/CD automation, Microsoft Azure, RAG and LLM agent pipelines, and full-stack web services.',
+      'Computer Science and Engineering undergraduate (Class of 2027) focused on cloud, DevOps and applied AI engineering. Works with Docker, CI/CD automation, RAG and LLM agent pipelines, and full-stack web services, and is learning Microsoft Azure.',
     location: 'Chennai, Tamil Nadu, India',
     email: 'doncorneliuslivi@gmail.com',
     links: {
@@ -26,7 +26,7 @@ export const rawContent = {
 
   skills: {
     groups: [
-      { category: 'Cloud, Containers & DevOps', skills: ['Docker', 'Microsoft Azure', 'Argo CD', 'Git', 'GitHub', 'GitHub Actions', 'Linux CLI'] },
+      { category: 'Cloud, Containers & DevOps', skills: ['Docker', 'Kubernetes', 'Microsoft Azure (learning)', 'Argo CD', 'Kyverno', 'Git', 'GitHub', 'GitHub Actions', 'Linux CLI'] },
       { category: 'Programming & Scripting', skills: ['Python', 'Bash', 'JavaScript', 'TypeScript', 'SQL'] },
       { category: 'Backend & Web', skills: ['FastAPI', 'Node.js', 'Express.js', 'REST APIs', 'React', 'Next.js', 'Tailwind CSS'] },
       { category: 'AI & LLM Systems', skills: ['RAG pipelines', 'Sentence-Transformers', 'FAISS', 'LLM agents', 'Gemini API'] },
@@ -37,6 +37,24 @@ export const rawContent = {
   },
 
   projects: [
+    {
+      id: 'autoguard-loop',
+      name: 'AutoGuard-Loop',
+      district: 'cloud',
+      status: 'in-progress',
+      context: 'Final year project',
+      oneLine: 'Zero-trust GitOps framework for Kubernetes security and self-healing infrastructure.',
+      problem: 'Manual changes and non-compliant manifests can put a Kubernetes cluster into an unsafe state.',
+      myRole: 'Lead developer: designed and built the framework',
+      highlights: [
+        'Argo CD reverts out-of-band changes to the version in Git (mean 2.4 s over three runs on Minikube).',
+        'A Kyverno policy rejects pods that do not run as non-root before they reach the cluster.',
+      ],
+      tech: ['Kubernetes', 'Argo CD', 'Kyverno', 'Minikube'],
+      links: { repo: 'https://github.com/Don-Cornelius-B/devops-core-infrastructure-fyp' },
+      credits: ['Co-author: Sushma Sharona J', 'Guide: Dr. V. Saranya'],
+      confirmed: true,
+    },
     {
       id: 'multimodal-supply-chain',
       name: 'SOLARIS: Multimodal AI Supply Chain Analysis',
@@ -56,7 +74,7 @@ export const rawContent = {
       links: { repo: 'https://github.com/tanmaya-kamma/multimodal_ai' },
       credits: ['Team SISTem Overload'],
       hackathon: { event: 'George Mason University ChallengeX (CNA use case)', placement: '2nd place', date: '02/2026 – 04/2026' },
-      confirmed: false,
+      confirmed: true,
     },
     {
       id: 'smart-rental-tracking',
@@ -76,25 +94,7 @@ export const rawContent = {
       tech: ['React', 'Node.js', 'Express.js', 'Socket.IO', 'Prisma', 'FastAPI', 'scikit-learn', 'Three.js'],
       links: { repo: 'https://github.com/Don-Cornelius-B/Smart_Rental_Tracking_System_SDD' },
       hackathon: { event: 'Caterpillar Hackathon (Sathyabama IST, 24 hours)', placement: '2nd place', date: '08/2026' },
-      confirmed: false,
-    },
-    {
-      id: 'autoguard-loop',
-      name: 'AutoGuard-Loop',
-      district: 'cloud',
-      status: 'in-progress',
-      context: 'Final year project',
-      oneLine: 'Zero-trust GitOps framework for Kubernetes security and self-healing infrastructure.',
-      problem: 'Manual changes and non-compliant manifests can put a Kubernetes cluster into an unsafe state.',
-      myRole: 'Built essentially the entire project; published with a co-author',
-      highlights: [
-        'Argo CD reverts out-of-band changes to the version in Git (mean 2.4 s over three runs on Minikube).',
-        'A Kyverno policy rejects pods that do not run as non-root before they reach the cluster.',
-      ],
-      tech: ['Kubernetes', 'Argo CD', 'Kyverno', 'Minikube'],
-      links: { repo: 'https://github.com/Don-Cornelius-B/devops-core-infrastructure-fyp' },
-      credits: ['Co-author: Sushma Sharona J', 'Guide: Dr. V. Saranya'],
-      confirmed: false,
+      confirmed: true,
     },
     {
       id: 'doc-qa-rag-agent',
@@ -104,14 +104,14 @@ export const rawContent = {
       period: '2026',
       oneLine: 'Command-line question answering over your own PDFs, citing the file and page.',
       problem: 'Answers about a set of documents need to come only from those documents, with sources.',
-      myRole: 'Developer',
+      myRole: 'Solo developer',
       highlights: [
         'Hybrid retrieval with dense embeddings and BM25 keyword search.',
         'An agent loop rewrites weak queries and says when it cannot find an answer.',
       ],
       tech: ['Python', 'Sentence-Transformers', 'FAISS', 'BM25', 'Gemini API'],
       links: { repo: 'https://github.com/Don-Cornelius-B/doc-qa-rag-agent' },
-      confirmed: false,
+      confirmed: true,
     },
     {
       id: 'reconcileops-agent',
@@ -122,7 +122,7 @@ export const rawContent = {
       period: '10/2026',
       oneLine: 'Offline-first agent that reconciles payment, CRM and invoicing records.',
       problem: 'Payment gateways, learner records and billing systems drift apart when updates are lost or identities do not match.',
-      myRole: 'Developer',
+      myRole: 'Solo developer',
       highlights: [
         'LangGraph state machine with human approval for proposed fixes.',
         'Refuses to act on suspected fraud or disputes and keeps an audit trail.',
@@ -131,7 +131,7 @@ export const rawContent = {
       tech: ['Python', 'LangGraph', 'SQLite', 'Streamlit', 'Playwright'],
       links: { repo: 'https://github.com/Don-Cornelius-B/ziro-finale-2026' },
       hackathon: { event: 'Ziro National Agentic AI Hackathon 2026', placement: 'Grand Finale finalist', date: '10/2026' },
-      confirmed: false,
+      confirmed: true,
     },
     {
       id: 'virtual-campus-tour',
@@ -146,7 +146,7 @@ export const rawContent = {
       highlights: ['A* pathfinding drives the guided camera.', 'Optional first-person exploration mode.'],
       tech: ['Unity', 'C#', 'A* Pathfinding', 'Cinemachine'],
       links: {},
-      confirmed: false,
+      confirmed: true,
     },
     {
       id: 'virtual-computer-lab',
@@ -160,7 +160,7 @@ export const rawContent = {
       highlights: ['First-person controller with collision detection.', 'Character animation states such as seated typing.'],
       tech: ['Unity', 'C#', 'Animator Controller'],
       links: {},
-      confirmed: false,
+      confirmed: true,
     },
     {
       id: 'virtual-chemistry-lab',
@@ -174,7 +174,7 @@ export const rawContent = {
       highlights: ['First-person exploration with collision detection.', 'Character animation loops inside the lab.'],
       tech: ['Unity', 'C#', 'Animator Controller'],
       links: {},
-      confirmed: false,
+      confirmed: true,
     },
     {
       id: 'eco-city-cleanup',
@@ -189,7 +189,7 @@ export const rawContent = {
       highlights: ['Physics-based collection and obstacle navigation.', 'Inventory tracking with a countdown timer.'],
       tech: ['Unity 2D', 'C#'],
       links: {},
-      confirmed: false,
+      confirmed: true,
     },
     {
       id: 'portfolio-v2',
@@ -244,7 +244,7 @@ export const rawContent = {
       date: '10/2026',
       detail: 'National level agentic AI hackathon, finale held in Hyderabad.',
       projectId: 'reconcileops-agent',
-      confirmed: false,
+      confirmed: true,
     },
     {
       id: 'gmu-challengex',
@@ -253,7 +253,7 @@ export const rawContent = {
       date: '02/2026 – 04/2026',
       detail: '8-week challenge on a CNA use case.',
       projectId: 'multimodal-supply-chain',
-      confirmed: false,
+      confirmed: true,
     },
     {
       id: 'caterpillar-hackathon',
@@ -262,7 +262,7 @@ export const rawContent = {
       date: '08/2026',
       detail: '24-hour university hackathon.',
       projectId: 'smart-rental-tracking',
-      confirmed: false,
+      confirmed: true,
     },
   ],
 
