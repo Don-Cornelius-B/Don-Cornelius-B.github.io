@@ -4,6 +4,21 @@ Source: tag `v1` (`app/data/portfolio.js`, `app/locales/english.json`, `app/comp
 Every record below is `confirmed: false` in `content/data.ts`. Flip it to `true` only after you check it.
 Nothing here is new: if a line is not in v1 or in PORTFOLIO_V2_PLAN.md, it is not in the data.
 
+## Update, 26 Dec 2026 (read this first)
+
+`content/data.ts` was updated from Don's three resumes, public repos, the CNA letter and Ziro emails.
+The numbered list below describes the earlier v1 seed data. Still open:
+
+A. **Supply chain CI/CD and containers.** The resumes claim GitHub Actions validation and containerized
+   components. The public repo's default branch has no workflow or Dockerfile. Left out of the project.
+B. **Smart Rental Docker.** The resumes claim Docker-based isolation. No Dockerfile in the repo. Left out.
+C. **Smart Rental data source.** Described as a telemetry simulator, per the repo README (resumes say IoT).
+D. **Supply chain inputs.** Repo README: weather, traffic camera vision, news. Resumes and v1 say social media.
+E. CMU SDK and TorchGeo are not in the supply chain repo's requirements. Left out.
+F. Don confirmed: ReconcileOps and Eco-City solo; Caterpillar, ChallengeX and campus tour team projects.
+   Still unconfirmed: "Developer" wording on the RAG agent and the two virtual labs.
+G. No repos or demo videos for the Unity projects. Comp_lab and Chem-Lab on GitHub are empty, so not linked.
+
 ## Profile
 1. Name "Don Cornelius B". (v1's resume view said "DON CORNELIUS BARNABAS": which do you want shown?)
 2. Role "Cloud Systems & DevOps Engineer". (v1 also used "CSE Technologist".)

@@ -10,5 +10,5 @@
 ## Phase 1 notes
 - Content lives in `content/`. `npm run content:report` lists every TODO(Don) and every unconfirmed record.
 - `content/CLAIMS_TO_CONFIRM.md` lists every claim carried over from v1.
-- Phone number is excluded from all content. **TODO(Don): replace `public/Don_Cornelius_B_Resume.pdf` before launch**: it still contains the phone number and describes the old site.
+- Phone number is excluded from all content and from the resume PDF in `public/` (checked 26 Dec 2026).
 - Remove the temporary `/content-preview` route (`app/content-preview/`) in Phase 10.
