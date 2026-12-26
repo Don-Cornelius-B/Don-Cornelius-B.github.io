@@ -12,3 +12,8 @@
 - `content/CLAIMS_TO_CONFIRM.md` lists every claim carried over from v1.
 - Phone number is excluded from all content and from the resume PDF in `public/` (checked 26 Dec 2026).
 - Remove the temporary `/content-preview` route (`app/content-preview/`) in Phase 10.
+
+## Phase 2 notes
+- `/resume` is a static server component. `content/publish.ts` is the only path from content to the page: it hides anything containing TODO(Don) and any non-https link.
+- Build prints a warning (not a failure) listing `confirmed:false` records shown on `/resume`.
+- Lighthouse (local, static build): desktop 100/100/96/100 (perf/a11y/best-practices/SEO). Mobile a11y 100, perf 76-91 depending on run; the cost is ~140 KB of Next/React runtime JS (TBT), not content.
