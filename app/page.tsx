@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { content } from '@/content';
 import { GateLinks } from '@/components/ui/GateLinks';
 import { MODE_KEY, MODE_ROUTE } from '@/lib/mode';
 
@@ -18,6 +19,8 @@ export default function Gate() {
       <style>{`html[data-redirecting] body{visibility:hidden}`}</style>
       <script dangerouslySetInnerHTML={{ __html: redirectScript }} />
       <main className="flex min-h-screen flex-col items-center justify-center bg-slate-950 px-6 py-12 text-center text-white">
+        <p className="text-lg font-semibold text-slate-100">{content.profile.name}</p>
+        <p className="mb-6 text-sm text-slate-300">{content.profile.role}</p>
         <h1 className="max-w-xl text-4xl font-extrabold leading-tight sm:text-5xl">
           Here to <span className="text-teal-300">hire</span>, or here to <span className="text-fuchsia-300">explore</span>?
         </h1>

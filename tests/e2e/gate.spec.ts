@@ -25,6 +25,8 @@ test.describe('gate', () => {
     });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Here to hire, or here to explore?');
+    await expect(page.getByText('Don Cornelius B', { exact: true })).toBeVisible();
+    await expect(page.getByText('Cloud, DevOps & AI Engineering', { exact: true })).toBeVisible();
     for (const name of ["I'm recruiting", 'Let me explore']) {
       const box = await page.getByRole('link', { name }).boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
