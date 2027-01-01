@@ -275,7 +275,7 @@ test.describe('first-visit hint', () => {
     await gotoCity(page);
     await api(page);
     const hint = page.locator('[data-city-hint]');
-    await expect(hint).toHaveText('Click a building');
+    await expect(hint).toHaveText(/^(Click|Tap) a building$/);
     await choose(page, 'cloud');
     await expect(hint).toHaveCount(0);
     await page.getByRole('button', { name: 'Back to city' }).click();
@@ -285,13 +285,20 @@ test.describe('first-visit hint', () => {
     await expect(hint).toHaveCount(0);
   });
 
+  test('says Tap on touch screens', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'touch only');
+    await gotoCity(page);
+    await api(page);
+    await expect(page.locator('[data-city-hint]')).toHaveText('Tap a building');
+  });
+
   test('does not break when localStorage throws', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('denied'); } }));
     await gotoCity(page);
     await api(page);
-    await expect(page.locator('[data-city-hint]')).toHaveText('Click a building');
+    await expect(page.locator('[data-city-hint]')).toHaveText(/^(Click|Tap) a building$/);
     expect(errors).toEqual([]);
   });
 });

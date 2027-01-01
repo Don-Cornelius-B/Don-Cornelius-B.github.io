@@ -64,6 +64,7 @@ function BlockMesh({ block, title, tip, onTap }: { block: Block; title: string; 
   const body = useRef<THREE.Mesh>(null);
   const hit = useRef<THREE.Mesh>(null);
   const invalidate = useThree((s) => s.invalidate);
+  const advance = useThree((s) => s.advance);
   const base = useMemo(() => new THREE.Color(accentOf(block.district)), [block.district]);
   const hot = useRef(false);
   const restY = block.h / 2;
@@ -81,10 +82,10 @@ function BlockMesh({ block, title, tip, onTap }: { block: Block; title: string; 
     if (Math.abs(g.position.y - y) > 1e-4) {
       gsap.killTweensOf(g.position);
       if (prefersReducedMotion()) g.position.y = y;
-      else gsap.to(g.position, { y, duration: 0.3, ease: 'power2.out', onUpdate: invalidate });
+      else gsap.to(g.position, { y, duration: 0.3, ease: 'power2.out', onUpdate: () => advance(performance.now()) });
     }
     invalidate();
-  }, [base, block.id, invalidate, restY]);
+  }, [base, block.id, invalidate, advance, restY]);
 
   useEffect(() => {
     const g = group.current;
@@ -214,6 +215,7 @@ function Rig({ places, slabs, blocks }: { places: Place[]; slabs: Slab[]; blocks
   const camera = useThree((s) => s.camera) as THREE.OrthographicCamera;
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
+  const advance = useThree((s) => s.advance);
   const placeId = useCity((s) => s.placeId);
   const previewId = useCity((s) => s.previewId);
   const focusId = previewId ?? placeId; // keyboard preview in the Places list wins while it lasts
@@ -246,11 +248,15 @@ function Rig({ places, slabs, blocks }: { places: Place[]; slabs: Slab[]; blocks
 
   useLayoutEffect(() => {
     const s = state.current;
-    const set = () => {
+    // Draw the frame right here (advance) instead of invalidate(): an invalidate inside GSAP's tick is
+    // served by the *next* animation frame, which halves the glide to every other frame.
+    const set = (draw: () => void) => () => {
       applyFrame(camera, [s.tx, s.ty, s.tz], s.zoom);
       setZoom(s.zoom);
-      invalidate();
+      draw();
     };
+    const snap = set(invalidate);
+    const step = set(() => advance(performance.now()));
     const prev = last.current;
     last.current = { focusId, w: size.width, h: size.height, blocks };
     // Glide only when the focus changed; first frame, resize and relayout snap.
@@ -260,7 +266,7 @@ function Rig({ places, slabs, blocks }: { places: Place[]; slabs: Slab[]; blocks
     if (!glide) {
       Object.assign(s, { tx, ty, tz, zoom: frame.zoom });
       sceneState.gliding = false;
-      set();
+      snap();
       return;
     }
     sceneState.gliding = true;
@@ -271,16 +277,16 @@ function Rig({ places, slabs, blocks }: { places: Place[]; slabs: Slab[]; blocks
       zoom: frame.zoom,
       duration: GLIDE_SECONDS,
       ease: 'power2.inOut',
-      onUpdate: set,
+      onUpdate: step,
       onComplete: () => {
         sceneState.gliding = false;
-        set();
+        snap();
       },
     });
     return () => {
       gsap.killTweensOf(s);
     };
-  }, [frame, camera, invalidate, focusId, size.width, size.height, blocks]);
+  }, [frame, camera, invalidate, advance, focusId, size.width, size.height, blocks]);
 
   return null;
 }

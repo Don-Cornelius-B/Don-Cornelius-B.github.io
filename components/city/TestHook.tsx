@@ -19,6 +19,9 @@ type TestApi = {
   lift: (id: string) => number;
   isEmpty: (x: number, y: number) => boolean;
   preview: () => string | null;
+  frames: () => number;
+  dpr: () => number;
+  loseContext: () => boolean;
   slabExtent: (id: string) => { minX: number; maxX: number; minY: number; maxY: number } | null;
   hitBox: (id: string) => { w: number; h: number } | null;
   halo: (id: string) => { visible: boolean; color: string } | null;
@@ -47,6 +50,13 @@ export default function TestHook({ blocks, slabs, insets }: { blocks: Block[]; s
         return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
       },
       preview: () => useCity.getState().previewId,
+      frames: () => gl.info.render.frame,
+      dpr: () => gl.getPixelRatio(),
+      loseContext: () => {
+        const ext = gl.getContext().getExtension('WEBGL_lose_context');
+        ext?.loseContext();
+        return !!ext;
+      },
       slabExtent: (id) => {
         const sl = slabs.find((x) => x.id === id);
         if (!sl) return null;
