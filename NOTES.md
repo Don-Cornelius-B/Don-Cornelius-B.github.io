@@ -53,3 +53,8 @@
   - 6x slower CPU: median 33 ms, p95 167 ms, worst 300 ms
 - Desktop-size screen (software renderer is the limit): median 33 ms with no throttle, 67 ms at 4x and 6x.
 - Rendering is on demand (idle = 0 frames). Pixel ratio cap: 2 desktop, 1.5 touch.
+
+## Phase 5 progress log
+- `npm run perf` (or `npm run perf -- --skip-build`) prints draw calls and throttled glide frame times in one go.
+- The frame times depend heavily on what else the PC is doing (the Phase 4 baseline was taken on a quiet machine; later runs on a busy one were 2x worse with the SAME code). For a fair comparison, A/B interleaved runs of the old and new build (3 each) and compare medians.
+- 5a (flat colour, palette in `lib/palette.ts`, new lights): draw calls identical to baseline (overview 21, district 13-15, building 11-17, preview 22). Interleaved A/B glide frame times: no measurable difference.

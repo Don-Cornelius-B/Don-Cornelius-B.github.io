@@ -151,7 +151,9 @@ test('hiding the tab and coming back leaves the scene working', async ({ page },
 
 test('final screenshots: overview, district, building, drawer', async ({ page }, info) => {
   await ready(page);
-  const shot = (name: string) => page.screenshot({ path: `screenshots/phase4e-${name}-${info.project.name}.png` });
+  // SHOTS=5a-after (etc.) names the files, so before/after sets can sit side by side.
+  const prefix = process.env.SHOTS ?? 'phase4e';
+  const shot = (name: string) => page.screenshot({ path: `screenshots/${prefix}-${name}-${info.project.name}.png` });
   mkdirSync('screenshots', { recursive: true });
   await shot('overview');
   await openPlaces(page);

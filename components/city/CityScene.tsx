@@ -6,6 +6,7 @@ import TestHook from 'city-test-hook';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import { CAMERA_DIR, CAMERA_DISTANCE, cityPoints, frameBox, hitSide, layoutCity, type Block, type Insets, type Orientation, type Slab } from '@/lib/layout';
+import { PALETTE } from '@/lib/palette';
 import { DISTRICTS, placeById, type Place } from '@/lib/places';
 import { glow, hexToHsl } from '@/lib/colors';
 import { useCity } from '@/lib/store';
@@ -13,9 +14,6 @@ import { prefersReducedMotion, sceneState } from './sceneState';
 
 /** Greybox city: flat-coloured blocks on district slabs. No art yet. */
 
-const ACCENT_HEX: Record<string, string> = { teal: '#2dd4bf', fuchsia: '#e879f9', orange: '#fb923c', green: '#4ade80', yellow: '#fde047' };
-const accentOf = (district: string) => ACCENT_HEX[DISTRICTS.find((d) => d.id === district)!.accent]!;
-const SLAB_MIX = new THREE.Color('#0b1330');
 
 /** A selected block rises by this much. */
 const LIFT = 0.35;
@@ -65,7 +63,7 @@ function BlockMesh({ block, title, tip, onTap }: { block: Block; title: string; 
   const hit = useRef<THREE.Mesh>(null);
   const invalidate = useThree((s) => s.invalidate);
   const advance = useThree((s) => s.advance);
-  const base = useMemo(() => new THREE.Color(accentOf(block.district)), [block.district]);
+  const base = useMemo(() => new THREE.Color(PALETTE[block.district].block), [block.district]);
   const hot = useRef(false);
   const restY = block.h / 2;
 
@@ -145,8 +143,8 @@ function BlockMesh({ block, title, tip, onTap }: { block: Block; title: string; 
 function SlabMesh({ slab, name, tip, onSelect }: { slab: Slab; name: string; tip: Tip; onSelect: Select }) {
   const halo = useRef<THREE.Mesh>(null);
   const invalidate = useThree((s) => s.invalidate);
-  const base = useMemo(() => new THREE.Color(accentOf(slab.id)).lerp(SLAB_MIX, 0.55), [slab.id]);
-  const rim = useMemo(() => new THREE.Color(accentOf(slab.id)), [slab.id]);
+  const base = useMemo(() => new THREE.Color(PALETTE[slab.id].slab), [slab.id]);
+  const rim = useMemo(() => new THREE.Color(PALETTE[slab.id].rim), [slab.id]);
   const apply = useCallback(() => {
     const h = halo.current;
     if (!h) return;
@@ -355,6 +353,7 @@ export default function CityScene({
   return (
     <Canvas
       orthographic
+      flat
       frameloop="demand"
       dpr={[1, coarse ? 1.5 : 2]}
       camera={{ near: 0.1, far: 200, position: [CAMERA_DISTANCE, CAMERA_DISTANCE, CAMERA_DISTANCE] }}
@@ -373,8 +372,11 @@ export default function CityScene({
       }}
     >
       <color attach="background" args={['#0b1330']} />
-      <ambientLight intensity={1.6} />
-      <directionalLight position={[8, 14, 6]} intensity={1.6} />
+      {/* Flat output (no tone mapping) so colours render as authored. Lambert output is colour * (ambient + key * cos) / pi,
+          so a top face (about 0.8 of the key light) lands at ~1.0: full colour. The key comes from the right so the
+          two visible walls differ: a lit one and a shaded one. */}
+      <ambientLight intensity={1.5} color="#eef2ff" />
+      <directionalLight position={[10, 14, 3]} intensity={2} />
       <Scene places={places} tip={tip} onSelect={onSelect} />
     </Canvas>
   );

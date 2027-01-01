@@ -15,7 +15,8 @@
     "test:e2e": "playwright test",
     "content:report": "node scripts/content-report.ts",
     "build:e2e": "node scripts/build-e2e.mjs",
-    "check:prod": "node scripts/check-prod-clean.mjs"
+    "check:prod": "node scripts/check-prod-clean.mjs",
+    "perf": "node scripts/perf.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
