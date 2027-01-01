@@ -88,4 +88,6 @@ export const contentSchema = z
   });
 
 export type Project = z.infer<typeof projectSchema>;
+export type Education = z.infer<typeof educationSchema>;
+export type Achievement = z.infer<typeof achievementSchema>;
 export type Content = z.infer<typeof contentSchema>;

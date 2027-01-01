@@ -33,12 +33,13 @@ function TechList({ tech }: { tech: string[] }) {
   );
 }
 
-export function ProjectCard({ p }: { p: Project }) {
+/** `heading="none"` drops the title (the city panel already shows it as its own heading). */
+export function ProjectCard({ p, heading = 'h3' }: { p: Project; heading?: 'h3' | 'none' }) {
   const links = publicLinks(p.links);
   const meta = [p.status === 'in-progress' ? 'In progress' : undefined, p.context, p.period].filter(Boolean);
   return (
     <article className="break-inside-avoid border-b border-slate-200 pb-5 last:border-0">
-      <h3 className="text-base font-bold text-slate-900">{p.name}</h3>
+      {heading === 'h3' && <h3 className="text-base font-bold text-slate-900">{p.name}</h3>}
       {meta.length > 0 && <p className="text-sm text-slate-600">{meta.join(' · ')}</p>}
       <p className="mt-1 text-sm text-slate-800">{p.oneLine}</p>
       {p.hackathon && (

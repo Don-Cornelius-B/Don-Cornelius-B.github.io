@@ -58,3 +58,5 @@ export function publicContent(c: Content) {
     achievements: c.achievements.filter((a) => ![a.title, a.org, a.date, a.detail ?? ''].some(isTodo)),
   };
 }
+
+export type PublicView = ReturnType<typeof publicContent>;

@@ -1,0 +1,119 @@
+'use client';
+
+import { useCallback, useEffect, useRef } from 'react';
+import { SwitchMode } from '@/components/ui/SwitchMode';
+import { PlacesMenu } from '@/components/ui/PlacesMenu';
+import { PanelBody } from '@/components/ui/PanelBody';
+import type { PublicView } from '@/content/publish';
+import { DISTRICTS, parsePlaceParam, placeById, placeHref, type Place } from '@/lib/places';
+import { useCity } from '@/lib/store';
+
+const ACCENT_BORDER: Record<string, string> = {
+  teal: 'border-teal-400',
+  fuchsia: 'border-fuchsia-400',
+  orange: 'border-orange-400',
+  green: 'border-green-400',
+  yellow: 'border-yellow-300',
+};
+
+const primary =
+  'inline-flex min-h-11 items-center rounded bg-teal-300 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-teal-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+
+/**
+ * The non-3D way into the city: Places menu + panels. Step 4b adds the 3D scene next to it;
+ * both drive the same `placeId` in the store, which is mirrored to `?place=` in the URL.
+ */
+export function CityShell({ places, view }: { places: Place[]; view: PublicView }) {
+  const placeId = useCity((s) => s.placeId);
+  const setPlaceId = useCity((s) => s.setPlaceId);
+  const trigger = useRef<HTMLElement | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const place = placeById(places, placeId);
+
+  // Deep link on load, and the browser's Back/Forward buttons.
+  useEffect(() => {
+    const fromUrl = () => setPlaceId(parsePlaceParam(window.location.search, places));
+    fromUrl();
+    window.addEventListener('popstate', fromUrl);
+    return () => window.removeEventListener('popstate', fromUrl);
+  }, [places, setPlaceId]);
+
+  const select = useCallback(
+    (id: string | null, from?: HTMLElement) => {
+      if (from) trigger.current = from;
+      if (id === useCity.getState().placeId) return;
+      window.history.pushState(null, '', placeHref(id, window.location.pathname));
+      setPlaceId(id);
+    },
+    [setPlaceId],
+  );
+
+  const close = useCallback(() => {
+    select(null);
+    // Put focus back where the visitor came from.
+    const el = trigger.current;
+    trigger.current = null;
+    if (el?.isConnected) requestAnimationFrame(() => el.focus());
+  }, [select]);
+
+  // Esc returns to the overview.
+  useEffect(() => {
+    if (!place) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [place, close]);
+
+  // Move focus into the panel when a place opens.
+  useEffect(() => {
+    if (place) heading.current?.focus();
+  }, [place]);
+
+  const district = place ? DISTRICTS.find((d) => d.id === place.district) : undefined;
+
+  return (
+    <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-4 py-6 text-white sm:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold">Explorer</h1>
+        <SwitchMode current="explorer" tone="dark" />
+      </header>
+
+      <noscript>
+        <p className="rounded border border-fuchsia-400 p-3 text-sm">
+          The explorer needs JavaScript. <a className="font-semibold underline" href="/resume/">Open the recruiter page</a>, which works without it.
+        </p>
+      </noscript>
+
+      <div className="grid flex-1 gap-6 md:grid-cols-[18rem_1fr]">
+        <div className={place ? 'hidden md:block' : undefined}>
+          <PlacesMenu places={places} activeId={placeId} onSelect={select} />
+        </div>
+
+        <main id="main" className="min-w-0">
+          {place && district ? (
+            <section aria-labelledby="panel-title" className={`rounded-lg border-t-8 bg-white p-5 text-slate-900 shadow-lg ${ACCENT_BORDER[district.accent]}`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">{district.name}</p>
+                  <h2 id="panel-title" ref={heading} tabIndex={-1} className="text-xl font-extrabold outline-none">
+                    {place.title}
+                  </h2>
+                </div>
+                <button type="button" onClick={close} className={primary}>
+                  Back to city
+                </button>
+              </div>
+              <div className="mt-4">
+                <PanelBody place={place} places={places} view={view} onSelect={select} />
+              </div>
+            </section>
+          ) : (
+            <p className="rounded-lg border border-slate-700 p-5 text-slate-200">
+              Pick a place from the list to open it. The 3D city is added in the next step; this list stays as the keyboard and screen reader route.
+            </p>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
