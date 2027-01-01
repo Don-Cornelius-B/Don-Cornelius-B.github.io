@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { content } from '../../content/index';
 import { publicContent } from '../../content/publish';
 import { buildPlaces } from '../../lib/places';
-import { gotoCity } from './helpers';
+import { gotoCity, routerIdle } from './helpers';
 
 // Needs the test-hook build: `npm run build:e2e`. Phone project only: it has touch.
 const places = buildPlaces(publicContent(content));
@@ -66,6 +66,7 @@ test('every building in a focused district opens with one tap', async ({ page })
       await tap(page, (await api<{ x: number; y: number }>(page, 't.screenOf(a)', b.id))!);
       await expect(page).toHaveURL(new RegExp(`\\?place=${b.id}$`));
       await expect(page.getByRole('button', { name: 'Back to city' })).toBeVisible();
+      await routerIdle(page);
       const before = await page.evaluate(() => JSON.stringify({ i: (navigation as unknown as { currentEntry: { index: number } }).currentEntry.index, e: (navigation as unknown as { entries(): { url: string }[] }).entries().map((x) => x.url.replace(location.origin, '')), st: Object.keys(history.state ?? {}) }));
       await page.goBack(); // panel closes, back on the focused district's overview
       await expect(page, `history before back: ${before}`).toHaveURL(/\/city\/$/);

@@ -24,3 +24,12 @@ export async function choose(page: Page, id: string) {
   await openPlaces(page);
   await placeItem(page, id).click();
 }
+
+/**
+ * Lets Next's router finish re-stamping the current history entry after our pushState/replaceState
+ * (it does so in a later React transition). Pressing Back within a few milliseconds of a click can make
+ * Next write the stale URL onto the entry we just went back to. Real users can't press Back that fast,
+ * so tests wait a moment instead of racing it.
+ */
+export const routerIdle = (page: Page) =>
+  page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 120)))));
