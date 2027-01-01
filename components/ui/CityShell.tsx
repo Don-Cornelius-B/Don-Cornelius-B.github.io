@@ -8,6 +8,9 @@ import type { PublicView } from '@/content/publish';
 import { DISTRICTS, parsePlaceParam, placeById, placeHref, type Place } from '@/lib/places';
 import { useCity } from '@/lib/store';
 
+const CITY_MARK = 'cityPlace';
+const isMarked = () => (window.history.state as Record<string, unknown> | null)?.[CITY_MARK] === true;
+
 const ACCENT_BORDER: Record<string, string> = {
   teal: 'border-teal-400',
   fuchsia: 'border-fuchsia-400',
@@ -28,12 +31,22 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
   const setPlaceId = useCity((s) => s.setPlaceId);
   const trigger = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const place = placeById(places, placeId);
 
-  // Deep link on load, and the browser's Back/Forward buttons.
+  // History model: the overview is `/city/`; an open place is ONE extra entry marked with CITY_MARK.
+  // Opening from the overview pushes it, switching place while open replaces it, closing goes Back.
+  // A deep link is given a synthetic overview entry below it, so Back closes the panel
+  // instead of leaving the site. Reloading a marked entry does not add another one.
   useEffect(() => {
     const fromUrl = () => setPlaceId(parsePlaceParam(window.location.search, places));
+    const id = parsePlaceParam(window.location.search, places);
+    if (id && !isMarked()) {
+      window.history.replaceState(null, '', placeHref(null, window.location.pathname));
+      window.history.pushState({ [CITY_MARK]: true }, '', placeHref(id, window.location.pathname));
+    }
     fromUrl();
+    root.current?.setAttribute('data-city-ready', 'true'); // lets tests wait for hydration
     window.addEventListener('popstate', fromUrl);
     return () => window.removeEventListener('popstate', fromUrl);
   }, [places, setPlaceId]);
@@ -41,20 +54,37 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
   const select = useCallback(
     (id: string | null, from?: HTMLElement) => {
       if (from) trigger.current = from;
-      if (id === useCity.getState().placeId) return;
-      window.history.pushState(null, '', placeHref(id, window.location.pathname));
+      const current = useCity.getState().placeId;
+      if (id === current) return;
+      const base = window.location.pathname;
+      if (id === null) {
+        // Close: step back onto the overview entry (no new entry). Fall back to replace if this entry isn't ours.
+        if (isMarked()) window.history.back();
+        else {
+          window.history.replaceState(null, '', placeHref(null, base));
+          setPlaceId(null);
+        }
+        return;
+      }
+      if (current === null) window.history.pushState({ [CITY_MARK]: true }, '', placeHref(id, base));
+      else window.history.replaceState({ [CITY_MARK]: true }, '', placeHref(id, base));
       setPlaceId(id);
     },
     [setPlaceId],
   );
 
-  const close = useCallback(() => {
-    select(null);
-    // Put focus back where the visitor came from.
-    const el = trigger.current;
-    trigger.current = null;
-    if (el?.isConnected) requestAnimationFrame(() => el.focus());
-  }, [select]);
+  const close = useCallback(() => select(null), [select]);
+
+  // When a panel closes (including via browser Back), put focus back on what opened it.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !place) {
+      const el = trigger.current;
+      trigger.current = null;
+      if (el?.isConnected) el.focus();
+    }
+    wasOpen.current = !!place;
+  }, [place]);
 
   // Esc returns to the overview.
   useEffect(() => {
@@ -72,7 +102,7 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
   const district = place ? DISTRICTS.find((d) => d.id === place.district) : undefined;
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-4 py-6 text-white sm:px-6">
+    <div ref={root} className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-4 py-6 text-white sm:px-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold">Explorer</h1>
         <SwitchMode current="explorer" tone="dark" />
