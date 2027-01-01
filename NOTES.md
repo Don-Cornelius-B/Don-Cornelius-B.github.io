@@ -24,3 +24,7 @@
 ## Phase 3 notes
 - Saved choice key `portfolio-mode` (`lib/mode.ts`). Only the gate buttons and the switch button save it; direct visits to /city or /resume never change it.
 - `/` has a small inline script (redirect for returning visitors, explorer only when WebGL exists). `/city` is a placeholder until Phase 4.
+
+## Phase 4 notes
+- Scene tests need the test hook: run `npm run build:e2e` before `npm run test:e2e`. The normal `npm run build` has no hook; `npm run check:prod` fails if `__cityTest` is in `out/`. Mechanism: `city-test-hook` alias in next.config.mjs (real hook only when NEXT_PUBLIC_E2E=1, otherwise `TestHook.stub.tsx`).
+- three.js imports are allowed only in `components/city/` (ESLint). R3F 9.8.2 logs a `THREE.Clock deprecated` console warning with three 0.188 (warning only). drei pulls a second three (0.170) via stats-gl: never import drei `Stats`.

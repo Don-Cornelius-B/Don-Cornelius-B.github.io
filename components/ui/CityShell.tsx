@@ -1,12 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CityCanvas } from '@/components/ui/CityCanvas';
+import { NoWebGLNotice } from '@/components/ui/NoWebGLNotice';
 import { SwitchMode } from '@/components/ui/SwitchMode';
 import { PlacesMenu } from '@/components/ui/PlacesMenu';
 import { PanelBody } from '@/components/ui/PanelBody';
 import type { PublicView } from '@/content/publish';
 import { DISTRICTS, parsePlaceParam, placeById, placeHref, type Place } from '@/lib/places';
 import { useCity } from '@/lib/store';
+import { hasWebGL } from '@/lib/webgl';
 
 const CITY_MARK = 'cityPlace';
 const isMarked = () => (window.history.state as Record<string, unknown> | null)?.[CITY_MARK] === true;
@@ -33,6 +36,12 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
   const heading = useRef<HTMLHeadingElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const place = placeById(places, placeId);
+  const [gl, setGl] = useState<'unknown' | 'yes' | 'no'>('unknown');
+
+  // The 3D scene is an extra: without WebGL (or if the context is lost) the menu and panels still work.
+  useEffect(() => {
+    setGl(hasWebGL() ? 'yes' : 'no'); // eslint-disable-line react-hooks/set-state-in-effect
+  }, []);
 
   // History model: the overview is `/city/`; an open place is ONE extra entry marked with CITY_MARK.
   // Opening from the overview pushes it, switching place while open replaces it, closing goes Back.
@@ -119,9 +128,20 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
           <PlacesMenu places={places} activeId={placeId} onSelect={select} />
         </div>
 
-        <main id="main" className="min-w-0">
+        <main id="main" className="relative order-first min-w-0 md:order-none">
+          {gl === 'no' && <NoWebGLNotice />}
+          {gl === 'yes' && (
+            <div className={place ? 'hidden md:block' : undefined}>
+              <CityCanvas places={places} onLost={() => setGl('no')} />
+            </div>
+          )}
           {place && district ? (
-            <section aria-labelledby="panel-title" className={`rounded-lg border-t-8 bg-white p-5 text-slate-900 shadow-lg ${ACCENT_BORDER[district.accent]}`}>
+            <section
+              aria-labelledby="panel-title"
+              className={`rounded-lg border-t-8 bg-white p-5 text-slate-900 shadow-lg ${ACCENT_BORDER[district.accent]} ${
+                gl === 'yes' ? 'md:absolute md:bottom-4 md:right-4 md:top-4 md:w-[26rem] md:overflow-auto' : ''
+              }`}
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">{district.name}</p>
@@ -138,9 +158,7 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
               </div>
             </section>
           ) : (
-            <p className="rounded-lg border border-slate-700 p-5 text-slate-200">
-              Pick a place from the list to open it. The 3D city is added in the next step; this list stays as the keyboard and screen reader route.
-            </p>
+            gl === 'no' && <p className="mt-4 rounded-lg border border-slate-700 p-5 text-slate-200">Pick a place from the list to open it.</p>
           )}
         </main>
       </div>

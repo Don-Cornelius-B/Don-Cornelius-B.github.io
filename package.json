@@ -13,7 +13,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "content:report": "node scripts/content-report.ts"
+    "content:report": "node scripts/content-report.ts",
+    "build:e2e": "node scripts/build-e2e.mjs",
+    "check:prod": "node scripts/check-prod-clean.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
