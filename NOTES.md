@@ -39,3 +39,17 @@
 - Camera glide frames are drawn with R3F `advance()` inside the GSAP tick. Using `invalidate()` there drew only every other frame (the invalidate is served by the next animation frame).
 - Rendering is on demand: no frames while idle. Pixel ratio cap: 2 desktop, 1.5 touch. Draw calls: about 11 to 22 in every state (budget 100).
 - Glide frame-time numbers come from headless Chromium with a software renderer plus CPU throttling, so they are a rough guide, not a phone benchmark.
+
+## MUST DO before launch: test on a real phone
+- Phone performance is **unverified**. All frame-time numbers so far come from headless Chromium with a software renderer and CPU throttling, never from a real phone GPU.
+- Before Phase 11 (launch), open the production build on at least one real phone (ideally a mid-range Android and an iPhone) and check: the city loads, the glides feel smooth, taps open districts then buildings, the Places drawer and panels work, and the battery/heat is sane after a couple of minutes.
+- Phase 5 rule: keep it light. Report draw calls and throttled glide frame times after each step against the baseline below, and ask before adding anything that makes them noticeably worse.
+
+## Performance baseline (end of Phase 4, commit bca555f)
+- Draw calls: overview 21, district 13-15, building 11-17, keyboard preview 22 (budget 100).
+- Glide frame times, phone-size screen, measured alone (`npx playwright test city-perf -g glide --workers=1`, needs `npm run build:e2e` first):
+  - no throttle: median 16.7 ms, p95 16.8 ms, worst 33 ms
+  - 4x slower CPU: median 16.7 ms, p95 50 ms, worst 250 ms
+  - 6x slower CPU: median 33 ms, p95 167 ms, worst 300 ms
+- Desktop-size screen (software renderer is the limit): median 33 ms with no throttle, 67 ms at 4x and 6x.
+- Rendering is on demand (idle = 0 frames). Pixel ratio cap: 2 desktop, 1.5 touch.
