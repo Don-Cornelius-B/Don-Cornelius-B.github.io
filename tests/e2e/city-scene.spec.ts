@@ -12,7 +12,7 @@ const blocks = places.filter((p) => p.kind !== 'district');
 
 type Extent = { minX: number; maxX: number; minY: number; maxY: number; viewW: number; viewH: number; insets: { top: number; right: number; bottom: number; left: number }; orientation: 'portrait' | 'landscape' };
 type Cam = { zoom: number; position: number[]; quaternion: number[] };
-type Api = { gliding(): boolean; camera(): Cam; slabScreen(id: string): { x: number; y: number } | null; lift(id: string): number; extent(): Extent; drawCalls(): number; screenOf(id: string): { x: number; y: number } | null; hovered(): string | null; selected(): string | null };
+type Api = { gliding(): boolean; preview(): string | null; camera(): Cam; slabScreen(id: string): { x: number; y: number } | null; lift(id: string): number; extent(): Extent; drawCalls(): number; screenOf(id: string): { x: number; y: number } | null; hovered(): string | null; selected(): string | null };
 const api = async (page: Page) => {
   await page.locator('[data-city-scene-ready]').waitFor({ timeout: 20_000 });
   await page.waitForFunction(() => !!(window as unknown as { __cityTest?: Api }).__cityTest, undefined, { timeout: 5000 }).catch(() => {
@@ -193,5 +193,105 @@ test.describe('Places drawer', () => {
     await openPlaces(page);
     const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+  });
+});
+
+test.describe('desktop pointer and keyboard', () => {
+  test.beforeEach(({ isMobile }) => test.skip(!!isMobile, 'mouse hover and keyboard preview are desktop behaviours'));
+
+  test('a building name wins over its district name, and the district name returns off the building', async ({ page }, info) => {
+    await gotoCity(page);
+    await api(page);
+    const box = await canvasBox(page);
+    const tip = page.locator('[data-city-tooltip]');
+    const slab = (await page.evaluate(() => (window as unknown as { __cityTest: Api }).__cityTest.slabScreen('cloud')))!;
+    const blockPt = (await screenOf(page, 'autoguard-loop'))!;
+    await page.mouse.move(box.x + slab.x, box.y + slab.y);
+    await expect(tip).toHaveText('Cloud Harbour');
+    // Glide onto the building in small steps: the building's name must win and stay.
+    await page.mouse.move(box.x + blockPt.x, box.y + blockPt.y + 8, { steps: 25 });
+    await expect(tip).toHaveText('AutoGuard-Loop');
+    await page.mouse.move(box.x + blockPt.x + 3, box.y + blockPt.y + 10, { steps: 4 });
+    await expect(tip).toHaveText('AutoGuard-Loop');
+    await page.screenshot({ path: `screenshots/phase4d-tooltip-${info.project.name}.png` });
+    await page.mouse.move(box.x + slab.x, box.y + slab.y, { steps: 25 });
+    await expect(tip).toHaveText('Cloud Harbour');
+  });
+
+  test('keyboard focus in Places previews a place: highlight and camera move, Esc puts it back', async ({ page }) => {
+    await gotoCity(page);
+    await api(page);
+    const zoom = () => page.evaluate(() => (window as unknown as { __cityTest: { camera(): { zoom: number } } }).__cityTest.camera().zoom);
+    const preview = () => page.evaluate(() => (window as unknown as { __cityTest: { preview(): string | null } }).__cityTest.preview());
+    const overview = await zoom();
+    await placesButton(page).focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab'); // Cloud Harbour
+    await expect.poll(preview).toBe('cloud');
+    await expect.poll(zoom).toBeGreaterThan(overview * 1.3);
+    await page.keyboard.press('Tab'); // AutoGuard-Loop
+    await expect.poll(preview).toBe('autoguard-loop');
+    expect(new URL(page.url()).search).toBe(''); // previewing opens nothing
+    await page.keyboard.press('Escape');
+    await expect.poll(preview).toBeNull();
+    await expect.poll(async () => Math.abs((await zoom()) - overview) / overview, { timeout: 5000 }).toBeLessThan(0.01);
+    await expect(page.getByRole('button', { name: 'Back to city' })).toHaveCount(0);
+  });
+
+  test('a focused district keeps its own colour and gets a bright rim of it', async ({ page }, info) => {
+    await gotoCity(page);
+    await api(page);
+    const hue = (hex: string) => {
+      const n = parseInt(hex.slice(1), 16);
+      const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255) as [number, number, number];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const d = max - min;
+      const l = (max + min) / 2;
+      const h = d === 0 ? 0 : max === r ? (((g - b) / d) % 6) / 6 : max === g ? ((b - r) / d + 2) / 6 : ((r - g) / d + 4) / 6;
+      return { h: (h + 1) % 1, s: d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)), l };
+    };
+    const halo = (id: string) => page.evaluate((i) => (window as unknown as { __cityTest: { halo(i: string): { visible: boolean; color: string } } }).__cityTest.halo(i), id);
+    const accents: Record<string, string> = { cloud: '#2dd4bf', arcade: '#e879f9', stadium: '#fb923c', campus: '#4ade80', workshop: '#fde047' };
+    for (const [id, accent] of Object.entries(accents)) {
+      expect((await halo(id))!.visible, `${id} rim hidden at first`).toBe(false);
+      await choose(page, id);
+      await expect.poll(async () => (await halo(id))!.visible).toBe(true);
+      const rim = hue((await halo(id))!.color);
+      expect(Math.abs(rim.h - hue(accent).h), `${id} rim hue`).toBeLessThan(0.02);
+      expect(rim.s, `${id} rim saturation`).toBeGreaterThan(0.5);
+      if (id === 'cloud') {
+        await page.waitForFunction(() => !(window as unknown as { __cityTest: Api }).__cityTest.gliding());
+        await page.screenshot({ path: `screenshots/phase4d-selected-district-${info.project.name}.png` });
+      }
+      await page.getByRole('button', { name: 'Back to city' }).click();
+      await expect.poll(async () => (await halo(id))!.visible).toBe(false);
+    }
+  });
+});
+
+test.describe('first-visit hint', () => {
+  test('shows once: gone after the first selection and on later visits', async ({ page }) => {
+    await gotoCity(page);
+    await api(page);
+    const hint = page.locator('[data-city-hint]');
+    await expect(hint).toHaveText('Click a building');
+    await choose(page, 'cloud');
+    await expect(hint).toHaveCount(0);
+    await page.getByRole('button', { name: 'Back to city' }).click();
+    await expect(hint).toHaveCount(0);
+    await gotoCity(page);
+    await api(page);
+    await expect(hint).toHaveCount(0);
+  });
+
+  test('does not break when localStorage throws', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('denied'); } }));
+    await gotoCity(page);
+    await api(page);
+    await expect(page.locator('[data-city-hint]')).toHaveText('Click a building');
+    expect(errors).toEqual([]);
   });
 });

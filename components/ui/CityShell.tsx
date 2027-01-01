@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { CityCanvas } from '@/components/ui/CityCanvas';
+import { CityHint } from '@/components/ui/CityHint';
 import { NoWebGLNotice } from '@/components/ui/NoWebGLNotice';
 import { PanelCard } from '@/components/ui/PanelCard';
 import { PlacesMenu } from '@/components/ui/PlacesMenu';
@@ -77,6 +78,7 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
     (id: string | null, from?: HTMLElement) => {
       if (from) trigger.current = from;
       setDrawer(false);
+      useCity.getState().setPreviewId(null);
       const current = useCity.getState().placeId;
       if (id === current) return;
       const base = window.location.pathname;
@@ -97,6 +99,16 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
   );
 
   const close = useCallback(() => select(null), [select]);
+
+  // Keyboard focus in the Places list previews a place in the scene (highlight + camera). The brief
+  // gap between one item's blur and the next item's focus must not flick the camera back to the overview.
+  const previewTimer = useRef<number | null>(null);
+  const preview = useCallback((id: string | null) => {
+    if (previewTimer.current !== null) window.clearTimeout(previewTimer.current);
+    if (id) useCity.getState().setPreviewId(id);
+    else previewTimer.current = window.setTimeout(() => useCity.getState().setPreviewId(null), 60);
+  }, []);
+  useEffect(() => () => void (previewTimer.current !== null && window.clearTimeout(previewTimer.current)), []);
 
   // Clicks in the 3D scene: there is no menu item to give focus back to afterwards.
   const selectFromScene = useCallback(
@@ -127,6 +139,7 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
       if (e.key !== 'Escape') return;
       if (drawer) {
         setDrawer(false);
+        useCity.getState().setPreviewId(null);
         placesBtn.current?.focus();
       } else close();
     };
@@ -192,13 +205,15 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
           {/* Right after the button in the DOM, so Tab goes from the button straight into the list. */}
           {drawer && <div aria-hidden="true" onClick={() => setDrawer(false)} className="pointer-events-auto fixed inset-0 -z-10 bg-black/50" />}
           <div id="places-drawer" hidden={!drawer} className="pointer-events-auto fixed bottom-0 left-0 top-0 -z-10 w-[min(22rem,88vw)] overflow-auto bg-slate-950 p-4 pt-20 shadow-2xl">
-            <PlacesMenu places={places} activeId={placeId} onSelect={select} />
+            <PlacesMenu places={places} activeId={placeId} onSelect={select} onPreview={preview} />
           </div>
         </div>
         <div className="pointer-events-auto">
           <SwitchMode current="explorer" tone="dark" />
         </div>
       </header>
+
+      {gl === 'yes' && <CityHint active={placeId === null && !drawer} />}
 
       <noscript>
         <p className="fixed inset-x-3 top-20 z-40 rounded border border-fuchsia-400 bg-slate-950 p-3 text-sm">

@@ -13,7 +13,17 @@ const DOT: Record<string, string> = {
 const item =
   'flex min-h-11 w-full items-center rounded px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
-export function PlacesMenu({ places, activeId, onSelect }: { places: Place[]; activeId: string | null; onSelect: (id: string, trigger: HTMLElement) => void }) {
+type PreviewHandlers = { onPreview?: (id: string | null) => void };
+
+// Keyboard focus (not mouse clicks) previews the place in the scene.
+const previewProps = (id: string, onPreview?: (id: string | null) => void) => ({
+  onFocus: (e: React.FocusEvent<HTMLElement>) => {
+    if (onPreview && e.currentTarget.matches(':focus-visible')) onPreview(id);
+  },
+  onBlur: () => onPreview?.(null),
+});
+
+export function PlacesMenu({ places, activeId, onSelect, onPreview }: { places: Place[]; activeId: string | null; onSelect: (id: string, trigger: HTMLElement) => void } & PreviewHandlers) {
   return (
     <nav aria-label="Places" className="text-slate-100">
       <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-300">Places</h2>
@@ -29,6 +39,7 @@ export function PlacesMenu({ places, activeId, onSelect }: { places: Place[]; ac
                 data-place={d.id}
                 aria-current={activeId === d.id ? 'true' : undefined}
                 onClick={(e) => onSelect(d.id, e.currentTarget)}
+                {...previewProps(d.id, onPreview)}
                 className={`${item} gap-2 font-bold ${activeId === d.id ? 'bg-slate-700' : 'hover:bg-slate-800'}`}
               >
                 <span aria-hidden="true" className={`h-3 w-3 shrink-0 rounded-full ${DOT[d.accent]}`} />
@@ -42,6 +53,7 @@ export function PlacesMenu({ places, activeId, onSelect }: { places: Place[]; ac
                       data-place={k.id}
                       aria-current={activeId === k.id ? 'true' : undefined}
                       onClick={(e) => onSelect(k.id, e.currentTarget)}
+                      {...previewProps(k.id, onPreview)}
                       className={`${item} ${activeId === k.id ? 'bg-slate-700 font-semibold' : 'hover:bg-slate-800'}`}
                     >
                       {k.title}

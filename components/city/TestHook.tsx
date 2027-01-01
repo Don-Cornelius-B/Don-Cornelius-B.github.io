@@ -18,6 +18,10 @@ type TestApi = {
   slabScreen: (id: string) => { x: number; y: number } | null;
   lift: (id: string) => number;
   isEmpty: (x: number, y: number) => boolean;
+  preview: () => string | null;
+  slabExtent: (id: string) => { minX: number; maxX: number; minY: number; maxY: number } | null;
+  hitBox: (id: string) => { w: number; h: number } | null;
+  halo: (id: string) => { visible: boolean; color: string } | null;
   extent: () => { minX: number; maxX: number; minY: number; maxY: number; viewW: number; viewH: number; insets: Insets; orientation: 'portrait' | 'landscape' };
 };
 
@@ -41,6 +45,30 @@ export default function TestHook({ blocks, slabs, insets }: { blocks: Block[]; s
         if (!sl) return null;
         const v = new THREE.Vector3(sl.x + sl.w * 0.35, 0, sl.z + sl.d * 0.35).project(camera);
         return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
+      },
+      preview: () => useCity.getState().previewId,
+      slabExtent: (id) => {
+        const sl = slabs.find((x) => x.id === id);
+        if (!sl) return null;
+        const px = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dz]) => {
+          const v = new THREE.Vector3(sl.x + dx! * (sl.w / 2), 0, sl.z + dz! * (sl.d / 2)).project(camera);
+          return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
+        });
+        return { minX: Math.min(...px.map((p) => p.x)), maxX: Math.max(...px.map((p) => p.x)), minY: Math.min(...px.map((p) => p.y)), maxY: Math.max(...px.map((p) => p.y)) };
+      },
+      hitBox: (id) => {
+        const h = sceneState.hits.get(id);
+        if (!h) return null;
+        h.updateWorldMatrix(true, false);
+        const px = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].map(([dx, dz]) => {
+          const v = h.localToWorld(new THREE.Vector3(dx, 0.5, dz)).project(camera);
+          return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
+        });
+        return { w: Math.max(...px.map((p) => p.x)) - Math.min(...px.map((p) => p.x)), h: Math.max(...px.map((p) => p.y)) - Math.min(...px.map((p) => p.y)) };
+      },
+      halo: (id) => {
+        const h = sceneState.halos.get(id);
+        return h ? { visible: h.visible, color: '#' + (h.material as THREE.MeshBasicMaterial).color.getHexString() } : null;
       },
       isEmpty: (x, y) => {
         const rc = new THREE.Raycaster();

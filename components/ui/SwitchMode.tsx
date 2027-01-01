@@ -6,6 +6,8 @@ import { hasWebGL } from '@/lib/webgl';
 import { NoWebGLNotice } from './NoWebGLNotice';
 
 const LABEL: Record<Mode, string> = { explorer: 'Switch to Explorer', recruiter: 'Switch to Recruiter view' };
+// Shown on narrow screens. The full label stays as the accessible name (it contains the visible text).
+const SHORT: Record<Mode, string> = { explorer: 'Explorer', recruiter: 'Recruiter view' };
 
 /** Link to the other experience. Also updates the saved choice. `current` is the page it is placed on. */
 export function SwitchMode({ current, tone }: { current: Mode; tone: 'dark' | 'light' }) {
@@ -19,6 +21,7 @@ export function SwitchMode({ current, tone }: { current: Mode; tone: 'dark' | 'l
     <div className="print:hidden">
       <a
         href={MODE_ROUTE[target]}
+        aria-label={LABEL[target]}
         onClick={(e) => {
           if (target === 'explorer' && !hasWebGL()) {
             e.preventDefault();
@@ -29,7 +32,8 @@ export function SwitchMode({ current, tone }: { current: Mode; tone: 'dark' | 'l
         }}
         className={`inline-flex min-h-11 items-center rounded border-2 px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 ${style}`}
       >
-        {LABEL[target]}
+        <span className="sm:hidden">{SHORT[target]}</span>
+        <span className="hidden sm:inline">{LABEL[target]}</span>
       </a>
       {blocked && <NoWebGLNotice tone={tone} />}
     </div>

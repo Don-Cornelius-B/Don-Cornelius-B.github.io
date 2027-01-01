@@ -98,6 +98,20 @@ export function cityPoints(slabs: Slab[], blocks: Block[]): [number, number, num
   return pts;
 }
 
+/** Smallest comfortable tap target, in CSS pixels. */
+export const MIN_TAP_PX = 44;
+/** Vertical squash of a ground square in this isometric view (side * sqrt(2) * sin(tilt)). */
+const SQUASH = Math.SQRT2 * Math.sin(Math.atan(1 / Math.SQRT2));
+
+/**
+ * Footprint side (world units) of a block's invisible hit area at a given zoom: at least the block's own
+ * size, grown so the tap target is about MIN_TAP_PX tall on screen, but never so big it reaches the next cell.
+ */
+export function hitSide(blockSide: number, zoom: number): number {
+  const wanted = MIN_TAP_PX / (SQUASH * zoom);
+  return Math.max(blockSide, Math.min(wanted, CELL * 0.95));
+}
+
 /* ---- Camera: true-isometric style (45 degrees around Y, ~35 degrees down) ---- */
 
 export const TILT = Math.atan(1 / Math.SQRT2); // 35.264 degrees

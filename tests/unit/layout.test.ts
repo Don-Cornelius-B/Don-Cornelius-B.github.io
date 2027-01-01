@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '@/content';
 import { publicContent } from '@/content/publish';
-import { CAMERA_DIR, cityPoints, frameBox, layoutCity, projectPoint, type Orientation } from '@/lib/layout';
+import { CAMERA_DIR, CELL, MIN_TAP_PX, cityPoints, frameBox, hitSide, layoutCity, projectPoint, type Orientation } from '@/lib/layout';
 import { buildPlaces } from '@/lib/places';
 
 const places = buildPlaces(publicContent(content));
@@ -107,5 +107,21 @@ describe('frameBox with insets', () => {
     const tall = frameBox(pts('portrait'), 390, 844, { insets }).zoom;
     const wide = frameBox(pts('landscape'), 390, 844, { insets }).zoom;
     expect(tall).toBeGreaterThan(wide);
+  });
+});
+
+describe('hitSide', () => {
+  it('never shrinks below the block, and never reaches the next cell', () => {
+    for (const zoom of [5, 15, 30, 60, 200]) {
+      const side = hitSide(1.6, zoom);
+      expect(side).toBeGreaterThanOrEqual(1.6);
+      expect(side).toBeLessThan(CELL);
+    }
+  });
+  it('gives a 44px-tall target when there is room, and grows as the camera zooms out', () => {
+    const zoom = 30;
+    const side = hitSide(1.6, zoom);
+    expect(side * Math.SQRT2 * Math.sin(Math.atan(1 / Math.SQRT2)) * zoom).toBeGreaterThanOrEqual(MIN_TAP_PX - 0.01);
+    expect(hitSide(1.6, 20)).toBeGreaterThanOrEqual(hitSide(1.6, 40));
   });
 });
