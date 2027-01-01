@@ -19,7 +19,7 @@ function Loading() {
 const CityScene = dynamic(() => import('@/components/city/CityScene'), { ssr: false, loading: () => null });
 
 /** Decorative 3D view. The Places menu is the accessible route, so this is hidden from assistive tech. */
-export function CityCanvas({ places, onLost }: { places: Place[]; onLost: () => void }) {
+export function CityCanvas({ places, onLost, onSelect }: { places: Place[]; onLost: () => void; onSelect: (id: string | null) => void }) {
   const tooltip = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   return (
@@ -28,7 +28,7 @@ export function CityCanvas({ places, onLost }: { places: Place[]; onLost: () => 
       data-city-scene-ready={ready ? 'true' : undefined}
       className="fixed inset-0 z-0 overflow-hidden bg-[#0b1330]"
     >
-      <CityScene places={places} tooltip={tooltip} onReady={() => setReady(true)} onLost={onLost} />
+      <CityScene places={places} tooltip={tooltip} onReady={() => setReady(true)} onLost={onLost} onSelect={onSelect} />
       {!ready && <Loading />}
       <div
         ref={tooltip}

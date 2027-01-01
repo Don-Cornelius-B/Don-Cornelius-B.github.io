@@ -27,4 +27,6 @@
 
 ## Phase 4 notes
 - Scene tests need the test hook: run `npm run build:e2e` before `npm run test:e2e`. The normal `npm run build` has no hook; `npm run check:prod` fails if `__cityTest` is in `out/`. Mechanism: `city-test-hook` alias in next.config.mjs (real hook only when NEXT_PUBLIC_E2E=1, otherwise `TestHook.stub.tsx`).
-- three.js imports are allowed only in `components/city/` (ESLint). R3F 9.8.2 logs a `THREE.Clock deprecated` console warning with three 0.188 (warning only). drei pulls a second three (0.170) via stats-gl: never import drei `Stats`.
+- three.js imports are allowed only in `components/city/` (ESLint). R3F 9.8.2 logs a `THREE.Clock deprecated` console warning with three 0.188. Accepted and ignored on purpose (warning only, nothing breaks); revisit when R3F ships a fix. drei pulls a second three (0.170) via stats-gl: never import drei `Stats`.
+
+- 4c: in the 3D scene a district click = camera focus + a small chip (no panel); a building click = lift + panel. Closing always returns to the overview (one history entry per open place). Camera moves are GSAP tweens; reduced motion snaps.

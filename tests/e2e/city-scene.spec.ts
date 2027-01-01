@@ -11,7 +11,8 @@ const places = buildPlaces(publicContent(content));
 const blocks = places.filter((p) => p.kind !== 'district');
 
 type Extent = { minX: number; maxX: number; minY: number; maxY: number; viewW: number; viewH: number; insets: { top: number; right: number; bottom: number; left: number }; orientation: 'portrait' | 'landscape' };
-type Api = { extent(): Extent; drawCalls(): number; screenOf(id: string): { x: number; y: number } | null; hovered(): string | null; selected(): string | null };
+type Cam = { zoom: number; position: number[]; quaternion: number[] };
+type Api = { gliding(): boolean; camera(): Cam; slabScreen(id: string): { x: number; y: number } | null; lift(id: string): number; extent(): Extent; drawCalls(): number; screenOf(id: string): { x: number; y: number } | null; hovered(): string | null; selected(): string | null };
 const api = async (page: Page) => {
   await page.locator('[data-city-scene-ready]').waitFor({ timeout: 20_000 });
   await page.waitForFunction(() => !!(window as unknown as { __cityTest?: Api }).__cityTest, undefined, { timeout: 5000 }).catch(() => {

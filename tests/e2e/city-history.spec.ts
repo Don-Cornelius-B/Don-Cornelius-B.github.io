@@ -65,7 +65,7 @@ test('reloading a deep link does not stack extra entries', async ({ page }) => {
 test('switching place inside a panel replaces the entry instead of stacking', async ({ page }) => {
   await enterCity(page);
   await open(page, 'cloud');
-  await page.getByRole('main').getByRole('button', { name: 'AutoGuard-Loop' }).click();
+  await open(page, 'autoguard-loop');
   await expect(page.getByRole('heading', { level: 2, name: 'AutoGuard-Loop' })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/city\/$/);

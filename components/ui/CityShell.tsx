@@ -1,18 +1,36 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { CityCanvas } from '@/components/ui/CityCanvas';
 import { NoWebGLNotice } from '@/components/ui/NoWebGLNotice';
 import { PanelCard } from '@/components/ui/PanelCard';
 import { PlacesMenu } from '@/components/ui/PlacesMenu';
 import { SwitchMode } from '@/components/ui/SwitchMode';
 import type { PublicView } from '@/content/publish';
-import { parsePlaceParam, placeById, placeHref, type Place } from '@/lib/places';
+import { DISTRICTS, parsePlaceParam, placeById, placeHref, type Place } from '@/lib/places';
 import { useCity } from '@/lib/store';
 import { hasWebGL } from '@/lib/webgl';
 
 const CITY_MARK = 'cityPlace';
 const isMarked = () => (window.history.state as Record<string, unknown> | null)?.[CITY_MARK] === true;
+
+/** Shown while a district is in focus in the scene: its name and the way back. Its buildings stay clickable behind it. */
+function DistrictChip({ name, onClose, headingRef }: { name: string; onClose: () => void; headingRef: RefObject<HTMLHeadingElement | null> }) {
+  return (
+    <section aria-label={name} className="fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-4 rounded-lg bg-slate-950/90 px-4 py-2 text-white shadow-lg ring-1 ring-slate-600 backdrop-blur">
+      <h2 ref={headingRef} tabIndex={-1} className="text-base font-extrabold outline-none">
+        {name}
+      </h2>
+      <button
+        type="button"
+        onClick={onClose}
+        className="inline-flex min-h-11 items-center rounded bg-teal-300 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-teal-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        Back to city
+      </button>
+    </section>
+  );
+}
 
 const floatBtn =
   'pointer-events-auto inline-flex min-h-11 items-center rounded border-2 border-teal-300 bg-slate-950/85 px-4 py-2 text-sm font-semibold text-teal-200 backdrop-blur hover:bg-teal-300 hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
@@ -80,6 +98,15 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
 
   const close = useCallback(() => select(null), [select]);
 
+  // Clicks in the 3D scene: there is no menu item to give focus back to afterwards.
+  const selectFromScene = useCallback(
+    (id: string | null) => {
+      trigger.current = null;
+      select(id);
+    },
+    [select],
+  );
+
   // When a panel closes (including via browser Back), put focus back on what opened it,
   // or on the Places button if that control is no longer visible (the drawer closes on choice).
   const wasOpen = useRef(false);
@@ -139,8 +166,11 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
   return (
     <div ref={root} className="text-white">
       <main id="main">
-        {gl === 'yes' && <CityCanvas places={places} onLost={() => setGl('no')} />}
-        {place && (
+        {gl === 'yes' && <CityCanvas places={places} onLost={() => setGl('no')} onSelect={selectFromScene} />}
+        {place && place.kind === 'district' && (
+          <DistrictChip name={DISTRICTS.find((d) => d.id === place.id)!.name} onClose={close} headingRef={heading} />
+        )}
+        {place && place.kind !== 'district' && (
           <PanelCard
             place={place}
             places={places}

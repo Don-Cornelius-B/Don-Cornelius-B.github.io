@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import * as THREE from 'three';
 import type { Block, Insets, Slab } from '@/lib/layout';
 import { useCity } from '@/lib/store';
-import { hoverState } from './hover';
+import { sceneState } from './sceneState';
 
 /** Test-only: exposes window.__cityTest to Playwright. Only built when NEXT_PUBLIC_E2E=1. */
 type TestApi = {
@@ -13,11 +13,16 @@ type TestApi = {
   screenOf: (id: string) => { x: number; y: number } | null;
   hovered: () => string | null;
   selected: () => string | null;
+  gliding: () => boolean;
+  camera: () => { zoom: number; position: number[]; quaternion: number[] };
+  slabScreen: (id: string) => { x: number; y: number } | null;
+  lift: (id: string) => number;
+  isEmpty: (x: number, y: number) => boolean;
   extent: () => { minX: number; maxX: number; minY: number; maxY: number; viewW: number; viewH: number; insets: Insets; orientation: 'portrait' | 'landscape' };
 };
 
 export default function TestHook({ blocks, slabs, insets }: { blocks: Block[]; slabs: Slab[]; insets: Insets }) {
-  const { gl, camera, size } = useThree();
+  const { gl, camera, size, scene } = useThree();
   useEffect(() => {
     const api: TestApi = {
       drawCalls: () => gl.info.render.calls,
@@ -27,8 +32,26 @@ export default function TestHook({ blocks, slabs, insets }: { blocks: Block[]; s
         const v = new THREE.Vector3(b.x, b.h, b.z).project(camera);
         return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
       },
-      hovered: () => hoverState.id,
+      hovered: () => sceneState.hoverId,
       selected: () => useCity.getState().placeId,
+      gliding: () => sceneState.gliding,
+      camera: () => ({ zoom: (camera as THREE.OrthographicCamera).zoom, position: camera.position.toArray(), quaternion: camera.quaternion.toArray() }),
+      slabScreen: (id) => {
+        const sl = slabs.find((x) => x.id === id);
+        if (!sl) return null;
+        const v = new THREE.Vector3(sl.x + sl.w * 0.35, 0, sl.z + sl.d * 0.35).project(camera);
+        return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
+      },
+      isEmpty: (x, y) => {
+        const rc = new THREE.Raycaster();
+        rc.setFromCamera(new THREE.Vector2((x / size.width) * 2 - 1, -(y / size.height) * 2 + 1), camera);
+        return rc.intersectObjects(scene.children, true).length === 0;
+      },
+      lift: (id) => {
+        const b = blocks.find((x) => x.id === id);
+        const m = sceneState.meshes.get(id);
+        return b && m ? m.position.y - b.h / 2 : 0;
+      },
       extent: () => {
         const pts = slabs.flatMap((sl) =>
           [[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([dx, dz]) => [0, 0.2].map((y) => new THREE.Vector3(sl.x + dx! * (sl.w / 2), y - 0.2, sl.z + dz! * (sl.d / 2)))),
@@ -50,6 +73,6 @@ export default function TestHook({ blocks, slabs, insets }: { blocks: Block[]; s
     return () => {
       delete (window as unknown as { __cityTest?: TestApi }).__cityTest;
     };
-  }, [gl, camera, size, blocks, slabs, insets]);
+  }, [gl, camera, size, scene, blocks, slabs, insets]);
   return null;
 }

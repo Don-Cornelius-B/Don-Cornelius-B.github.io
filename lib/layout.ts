@@ -118,9 +118,9 @@ export function frameBox(
   shape: { minX: number; maxX: number; minZ: number; maxZ: number; maxH: number } | V3[],
   viewW: number,
   viewH: number,
-  opts: { margin?: number; insets?: Insets } = {},
+  opts: { margin?: number; insets?: Insets; maxZoom?: number } = {},
 ) {
-  const { margin = 1.06, insets = { top: 0, right: 0, bottom: 0, left: 0 } } = opts;
+  const { margin = 1.06, insets = { top: 0, right: 0, bottom: 0, left: 0 }, maxZoom = Infinity } = opts;
   // Either an explicit set of points (the real outline of the city) or a world-space box.
   const corners: V3[] = [];
   if (Array.isArray(shape)) corners.push(...shape);
@@ -133,7 +133,7 @@ export function frameBox(
   const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
   const freeW = Math.max(1, viewW - insets.left - insets.right);
   const freeH = Math.max(1, viewH - insets.top - insets.bottom);
-  const zoom = Math.min(freeW / (w * margin), freeH / (h * margin));
+  const zoom = Math.min(freeW / (w * margin), freeH / (h * margin), maxZoom);
   // Where the city centre should appear, in pixels from the viewport centre (x right, y up).
   const ox = (insets.left - insets.right) / 2;
   const oy = (insets.bottom - insets.top) / 2;
