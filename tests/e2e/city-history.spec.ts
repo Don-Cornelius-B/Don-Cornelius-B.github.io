@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cityReady, gotoCity } from './helpers';
+import { choose, cityReady, gotoCity, placesButton } from './helpers';
 
-const open = (page: Page, id: string) => page.locator(`nav [data-place="${id}"]`).click();
+const open = (page: Page, id: string) => choose(page, id);
 const panelOpen = (page: Page) => page.getByRole('button', { name: 'Back to city' });
 
 /** Starts on /resume/ so there is a real page to fall back to, then switches into the city. */
@@ -80,10 +80,9 @@ test('Forward after Back reopens the panel', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'AutoGuard-Loop' })).toBeVisible();
 });
 
-test('focus returns to the menu item after Back closes the panel', async ({ page }) => {
+test('focus returns to the Places button after Back closes the panel', async ({ page }) => {
   await enterCity(page);
-  await page.locator('nav [data-place="autoguard-loop"]').focus();
-  await page.keyboard.press('Enter');
+  await open(page, 'autoguard-loop');
   await page.goBack();
-  await expect(page.locator('nav [data-place="autoguard-loop"]')).toBeFocused();
+  await expect(placesButton(page)).toBeFocused();
 });

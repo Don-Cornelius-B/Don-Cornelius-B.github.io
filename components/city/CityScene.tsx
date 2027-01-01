@@ -3,7 +3,7 @@
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
-import { CAMERA_DIR, CAMERA_DISTANCE, frameBox, layoutCity, type Block, type Slab } from '@/lib/layout';
+import { CAMERA_DIR, CAMERA_DISTANCE, cityPoints, frameBox, layoutCity, type Block, type Insets, type Orientation, type Slab } from '@/lib/layout';
 import { DISTRICTS, type Place } from '@/lib/places';
 import { useCity } from '@/lib/store';
 import { hoverState } from './hover';
@@ -102,22 +102,44 @@ function applyFrame(cam: THREE.OrthographicCamera, target: [number, number, numb
 }
 
 /** Frames the whole city for the current viewport. Fixed camera: no rotate, no pan. */
-function Rig({ bounds }: { bounds: ReturnType<typeof layoutCity>['bounds'] }) {
+function Rig({ points, insets }: { points: [number, number, number][]; insets: Insets }) {
   const camera = useThree((s) => s.camera) as THREE.OrthographicCamera;
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
   useLayoutEffect(() => {
-    const { target, zoom } = frameBox(bounds, size.width, size.height);
+    const { target, zoom } = frameBox(points, size.width, size.height, { insets });
     applyFrame(camera, target, zoom);
     invalidate();
-  }, [bounds, camera, size.width, size.height, invalidate]);
+  }, [points, insets, camera, size.width, size.height, invalidate]);
   return null;
 }
 
-export default function CityScene({ places, tooltip, onReady, onLost }: { places: Place[]; tooltip: RefObject<HTMLDivElement | null>; onReady: () => void; onLost: () => void }) {
-  const { slabs, blocks, bounds } = useMemo(() => layoutCity(places), [places]);
-  const tip = useMemo<Tip>(() => ({ el: tooltip }), [tooltip]);
+/** Free space kept clear of the floating top bar, in CSS pixels. */
+const INSETS: Insets = { top: 68, right: 12, bottom: 12, left: 12 };
+
+function Scene({ places, tip }: { places: Place[]; tip: Tip }) {
+  const size = useThree((s) => s.size);
+  // A tall screen gets a tall city, a wide one a wide city.
+  const orientation: Orientation = size.width / size.height < 0.9 ? 'portrait' : 'landscape';
+  const { slabs, blocks } = useMemo(() => layoutCity(places, orientation), [places, orientation]);
+  const points = useMemo(() => cityPoints(slabs, blocks), [slabs, blocks]);
   const title = (id: string) => places.find((p) => p.id === id)!.title;
+  return (
+    <>
+      <Rig points={points} insets={INSETS} />
+      {slabs.map((sl) => (
+        <SlabMesh key={sl.id} slab={sl} name={DISTRICTS.find((d) => d.id === sl.id)!.name} tip={tip} />
+      ))}
+      {blocks.map((b) => (
+        <BlockMesh key={b.id} block={b} title={title(b.id)} tip={tip} />
+      ))}
+      <TestHook blocks={blocks} slabs={slabs} insets={INSETS} />
+    </>
+  );
+}
+
+export default function CityScene({ places, tooltip, onReady, onLost }: { places: Place[]; tooltip: RefObject<HTMLDivElement | null>; onReady: () => void; onLost: () => void }) {
+  const tip = useMemo<Tip>(() => ({ el: tooltip }), [tooltip]);
   const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
   return (
@@ -139,14 +161,7 @@ export default function CityScene({ places, tooltip, onReady, onLost }: { places
       <color attach="background" args={['#0b1330']} />
       <ambientLight intensity={1.6} />
       <directionalLight position={[8, 14, 6]} intensity={1.6} />
-      <Rig bounds={bounds} />
-      {slabs.map((s) => (
-        <SlabMesh key={s.id} slab={s} name={DISTRICTS.find((d) => d.id === s.id)!.name} tip={tip} />
-      ))}
-      {blocks.map((b) => (
-        <BlockMesh key={b.id} block={b} title={title(b.id)} tip={tip} />
-      ))}
-      <TestHook blocks={blocks} />
+      <Scene places={places} tip={tip} />
     </Canvas>
   );
 }

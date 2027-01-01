@@ -26,7 +26,7 @@ export function CityCanvas({ places, onLost }: { places: Place[]; onLost: () => 
     <div
       aria-hidden="true"
       data-city-scene-ready={ready ? 'true' : undefined}
-      className="relative h-[50vh] min-h-[320px] w-full overflow-hidden rounded-lg bg-[#0b1330] md:h-[calc(100vh-9rem)] md:min-h-[480px]"
+      className="fixed inset-0 z-0 overflow-hidden bg-[#0b1330]"
     >
       <CityScene places={places} tooltip={tooltip} onReady={() => setReady(true)} onLost={onLost} />
       {!ready && <Loading />}

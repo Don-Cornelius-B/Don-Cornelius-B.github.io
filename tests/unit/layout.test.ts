@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '@/content';
 import { publicContent } from '@/content/publish';
-import { CAMERA_DIR, frameBox, layoutCity } from '@/lib/layout';
+import { CAMERA_DIR, cityPoints, frameBox, layoutCity, projectPoint, type Orientation } from '@/lib/layout';
 import { buildPlaces } from '@/lib/places';
 
 const places = buildPlaces(publicContent(content));
+const ORIENTATIONS: Orientation[] = ['landscape', 'portrait'];
 const { slabs, blocks, bounds } = layoutCity(places);
 
 const overlap = (a: { x: number; z: number; w: number; d: number }, b: { x: number; z: number; w: number; d: number }) =>
@@ -53,11 +54,58 @@ describe('frameBox', () => {
     expect(Math.hypot(...CAMERA_DIR)).toBeCloseTo(1, 10);
   });
   it('zooms in for a smaller city or a bigger viewport, and fits both axes', () => {
-    const a = frameBox(bounds, 1440, 800);
-    const b = frameBox(bounds, 720, 400);
+    const a = frameBox(bounds, 1440, 800, { margin: 1.12 });
+    const b = frameBox(bounds, 720, 400, { margin: 1.12 });
     expect(a.zoom).toBeCloseTo(b.zoom * 2, 6);
     const small = frameBox({ ...bounds, maxX: bounds.minX + 5 }, 1440, 800);
     expect(small.zoom).toBeGreaterThan(a.zoom);
     expect(frameBox(bounds, 390, 500).zoom).toBeLessThan(frameBox(bounds, 1440, 500).zoom);
+  });
+});
+
+describe.each(ORIENTATIONS)('layoutCity (%s)', (o) => {
+  const l = layoutCity(places, o);
+  it('has no overlapping slabs or blocks, and every place has a block', () => {
+    for (let i = 0; i < l.slabs.length; i++) for (let j = i + 1; j < l.slabs.length; j++) expect(overlap(l.slabs[i]!, l.slabs[j]!)).toBe(false);
+    for (let i = 0; i < l.blocks.length; i++) for (let j = i + 1; j < l.blocks.length; j++) expect(overlap(l.blocks[i]!, l.blocks[j]!)).toBe(false);
+    expect(l.blocks.length).toBe(places.filter((p) => p.kind !== 'district').length);
+    for (const b of l.blocks) {
+      const sl = l.slabs.find((x) => x.id === b.district)!;
+      expect(Math.abs(b.x - sl.x) + b.w / 2).toBeLessThanOrEqual(sl.w / 2);
+      expect(Math.abs(b.z - sl.z) + b.d / 2).toBeLessThanOrEqual(sl.d / 2);
+    }
+  });
+});
+
+describe('frameBox with insets', () => {
+  const insets = { top: 68, right: 12, bottom: 12, left: 12 };
+  for (const [o, w, h] of [['landscape', 1440, 900], ['portrait', 390, 844]] as const) {
+    it(`keeps the whole ${o} city inside the free area and fills it`, () => {
+      const l = layoutCity(places, o);
+      const { target, zoom } = frameBox(cityPoints(l.slabs, l.blocks), w, h, { insets });
+      const px = l.slabs.flatMap((sl) =>
+        [-1, 1].flatMap((dx) => [-1, 1].flatMap((dz) => projectPoint([sl.x + dx * (sl.w / 2), 0, sl.z + dz * (sl.d / 2)], target, zoom, w, h))),
+      );
+      const minX = Math.min(...px.map((p) => p.x));
+      const maxX = Math.max(...px.map((p) => p.x));
+      const minY = Math.min(...px.map((p) => p.y));
+      const maxY = Math.max(...px.map((p) => p.y));
+      expect(minX).toBeGreaterThanOrEqual(insets.left - 0.5);
+      expect(maxX).toBeLessThanOrEqual(w - insets.right + 0.5);
+      expect(minY).toBeGreaterThanOrEqual(insets.top - 0.5);
+      expect(maxY).toBeLessThanOrEqual(h - insets.bottom + 0.5);
+      const fill = Math.max((maxX - minX) / (w - insets.left - insets.right), (maxY - minY) / (h - insets.top - insets.bottom));
+      expect(fill).toBeGreaterThan(0.85);
+    });
+  }
+
+  it('a tall layout fills a phone better than the wide one would', () => {
+    const pts = (o: Orientation) => {
+      const l = layoutCity(places, o);
+      return cityPoints(l.slabs, l.blocks);
+    };
+    const tall = frameBox(pts('portrait'), 390, 844, { insets }).zoom;
+    const wide = frameBox(pts('landscape'), 390, 844, { insets }).zoom;
+    expect(tall).toBeGreaterThan(wide);
   });
 });

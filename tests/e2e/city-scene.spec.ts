@@ -4,13 +4,14 @@ import { mkdirSync } from 'node:fs';
 import { content } from '../../content/index';
 import { publicContent } from '../../content/publish';
 import { buildPlaces } from '../../lib/places';
-import { gotoCity } from './helpers';
+import { choose, gotoCity, openPlaces, placesButton } from './helpers';
 
 // These tests need the build with the test hook: run `npm run build:e2e` first.
 const places = buildPlaces(publicContent(content));
 const blocks = places.filter((p) => p.kind !== 'district');
 
-type Api = { drawCalls(): number; screenOf(id: string): { x: number; y: number } | null; hovered(): string | null; selected(): string | null };
+type Extent = { minX: number; maxX: number; minY: number; maxY: number; viewW: number; viewH: number; insets: { top: number; right: number; bottom: number; left: number }; orientation: 'portrait' | 'landscape' };
+type Api = { extent(): Extent; drawCalls(): number; screenOf(id: string): { x: number; y: number } | null; hovered(): string | null; selected(): string | null };
 const api = async (page: Page) => {
   await page.locator('[data-city-scene-ready]').waitFor({ timeout: 20_000 });
   await page.waitForFunction(() => !!(window as unknown as { __cityTest?: Api }).__cityTest, undefined, { timeout: 5000 }).catch(() => {
@@ -65,7 +66,7 @@ test('hovering a block shows its name', async ({ page, isMobile }) => {
 test('choosing a place in the menu highlights its block and opens the panel', async ({ page }) => {
   await gotoCity(page);
   await api(page);
-  await page.locator('nav [data-place="smart-rental-tracking"]').click();
+  await choose(page, 'smart-rental-tracking');
   await expect(page.getByRole('heading', { level: 2, name: 'Smart Rental Tracking System' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __cityTest: Api }).__cityTest.selected())).toBe('smart-rental-tracking');
 });
@@ -108,6 +109,88 @@ test('without WebGL there is no canvas, a notice, and the menu and panels still 
   await gotoCity(page);
   await expect(page.getByRole('status')).toContainText('WebGL');
   await expect(page.locator('canvas')).toHaveCount(0);
-  await page.locator('nav [data-place="autoguard-loop"]').click();
+  await choose(page, 'autoguard-loop');
   await expect(page.getByRole('heading', { level: 2, name: 'AutoGuard-Loop' })).toBeVisible();
+});
+
+test('the scene fills the whole viewport and nothing scrolls', async ({ page }) => {
+  await gotoCity(page);
+  await api(page);
+  const vp = page.viewportSize()!;
+  const box = await canvasBox(page);
+  expect([box.x, box.y, Math.round(box.width), Math.round(box.height)]).toEqual([0, 0, vp.width, vp.height]);
+  const overflow = await page.evaluate(() => ({ x: document.documentElement.scrollWidth - innerWidth, y: document.documentElement.scrollHeight - innerHeight }));
+  expect(overflow.x).toBeLessThanOrEqual(0);
+  expect(overflow.y).toBeLessThanOrEqual(0);
+});
+
+test('title, Places and switch buttons float over the scene, inside the screen', async ({ page }) => {
+  await gotoCity(page);
+  await api(page);
+  const vp = page.viewportSize()!;
+  const items = [page.getByRole('heading', { level: 1, name: 'Explorer' }), placesButton(page), page.getByRole('link', { name: 'Switch to Recruiter view' })];
+  for (const [i, loc] of items.entries()) {
+    const b = (await loc.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.y).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(vp.width);
+    expect(b.y + b.height).toBeLessThan(90);
+    if (i > 0) expect(b.height).toBeGreaterThanOrEqual(44); // the buttons (not the title) are tap targets
+  }
+});
+
+test('the city is framed to use most of the screen, with a small margin', async ({ page }, info) => {
+  await gotoCity(page);
+  await api(page);
+  const e = await page.evaluate(() => (window as unknown as { __cityTest: Api }).__cityTest.extent());
+  expect(e.orientation).toBe(info.project.name === 'phone' ? 'portrait' : 'landscape');
+  const freeW = e.viewW - e.insets.left - e.insets.right;
+  const freeH = e.viewH - e.insets.top - e.insets.bottom;
+  // Inside the free area (1px tolerance)...
+  expect(e.minX).toBeGreaterThanOrEqual(e.insets.left - 1);
+  expect(e.maxX).toBeLessThanOrEqual(e.viewW - e.insets.right + 1);
+  expect(e.minY).toBeGreaterThanOrEqual(e.insets.top - 1);
+  expect(e.maxY).toBeLessThanOrEqual(e.viewH - e.insets.bottom + 1);
+  // ...and filling it: the limiting dimension is used almost fully, and the other one well.
+  const fillW = (e.maxX - e.minX) / freeW;
+  const fillH = (e.maxY - e.minY) / freeH;
+  expect(Math.max(fillW, fillH)).toBeGreaterThan(0.85);
+  expect(Math.min(fillW, fillH)).toBeGreaterThan(0.5);
+  await page.screenshot({ path: `screenshots/phase4-layout-${info.project.name}.png` });
+});
+
+test.describe('Places drawer', () => {
+  test('is closed and out of the tab order at first, opens from the button, and Esc closes it', async ({ page }) => {
+    await gotoCity(page);
+    await api(page);
+    const btn = placesButton(page);
+    await expect(btn).toHaveAttribute('aria-controls', 'places-drawer');
+    await expect(btn).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('navigation', { name: 'Places' })).toBeHidden();
+    await btn.click();
+    await expect(btn).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('navigation', { name: 'Places' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('navigation', { name: 'Places' })).toBeHidden();
+    await expect(btn).toBeFocused();
+  });
+
+  test('closes when the backdrop is clicked, and when a place is chosen', async ({ page }) => {
+    await gotoCity(page);
+    await api(page);
+    await placesButton(page).click();
+    await page.mouse.click(page.viewportSize()!.width - 5, page.viewportSize()!.height - 5);
+    await expect(page.getByRole('navigation', { name: 'Places' })).toBeHidden();
+    await choose(page, 'cloud');
+    await expect(page.getByRole('navigation', { name: 'Places' })).toBeHidden();
+    await expect(page.getByRole('heading', { level: 2, name: 'Cloud Harbour' })).toBeVisible();
+  });
+
+  test('is accessible with the drawer open', async ({ page }) => {
+    await gotoCity(page);
+    await api(page);
+    await openPlaces(page);
+    const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+  });
 });

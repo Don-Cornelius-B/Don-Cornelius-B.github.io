@@ -11,7 +11,7 @@ const places = buildPlaces(view);
 
 export default function City() {
   return (
-    <div className="min-h-screen bg-slate-950">
+    <div className="min-h-dvh bg-slate-950">
       <CityShell places={places} view={view} />
     </div>
   );
