@@ -63,3 +63,6 @@
 - 5c cost: 84 props parts (4,296 vertices after using 8-sided small cylinders and cones; buildings 4,416). Draw calls: overview 26 (was 21), district 16-18, building 14-21, preview 27 (budget 100; a test fails above 27 for the overview). Interleaved A/B glide times: phone identical at no throttle and 4x; at 6x CPU slowdown the median is about 1.5x worse (183 vs 117 ms): a real but modest cost in the extreme case. Option if it matters: draw all props as ONE mesh (+1 draw call instead of +5).
 - Night lighting note for Phase 6: neon parts share the props mesh, so at night they will dim with the rest unless split into their own mesh.
 - Floodlight fix: the Stadium arena's floodlights stand at the back and side corners only (a unit test checks none is in front of the arena).
+
+## Check on a real phone: 6x slowdown from the 5c props
+- With 6x CPU throttling (headless, software renderer) the camera-glide median got about 1.5x worse after 5c (183 ms vs 117 ms). No change at no throttle or 4x. Decision (Don): keep one props mesh per district, and check this on a real phone before launch. If glides stutter there, draw all props as one mesh (+1 draw call instead of +5).
