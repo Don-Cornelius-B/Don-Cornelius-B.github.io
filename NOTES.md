@@ -66,3 +66,12 @@
 
 ## Check on a real phone: 6x slowdown from the 5c props
 - With 6x CPU throttling (headless, software renderer) the camera-glide median got about 1.5x worse after 5c (183 ms vs 117 ms). No change at no throttle or 4x. Decision (Don): keep one props mesh per district, and check this on a real phone before launch. If glides stutter there, draw all props as one mesh (+1 draw call instead of +5).
+
+## Japanese city sample (`/city/?look=illustrated`, dev and sample builds only): cost against today's city
+Measured with `node scripts/perf-sample.mjs` on this PC (Intel UHD 620, headless Chromium; floor is 20.8 ms because the display runs at 48 Hz).
+- Download: 447 KB vs 438 KB (+9 KB, everything is generated in code).
+- First drawn frame, desktop: 1.17 s vs 0.63 s; at 4x CPU 11.2 s vs 4.2 s; at 6x 20.3 s vs 8.2 s. Phone size is about the same. This is the main cost: the city is generated on the main thread.
+- Frame times on the GPU: glide and pan no worse than today's glide (median at the refresh floor).
+- Without a GPU (software renderer, 1x, one run): glide median 313 ms vs 63 ms (phone), 604 ms vs 167 ms (desktop).
+- Geometry: about 500k triangles and 460k outline segments in total (about 45 MB of GPU buffers); 115-190k triangles visible vs 3k today. Draw calls 27-39 vs 26.
+- Not verified on a real phone.
