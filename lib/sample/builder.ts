@@ -5,9 +5,41 @@
  */
 
 export type Vec = [number, number, number];
-export type Mesh = { pos: number[]; col: number[]; line: number[] };
 
-export const newMesh = (): Mesh => ({ pos: [], col: [], line: [] });
+/**
+ * A growable array of xyz triples held directly in a Float32Array, so a large city is built without millions of
+ * boxed numbers and the finished data can be handed to the GPU (or to another thread) without copying.
+ */
+export class Triples {
+  data = new Float32Array(3 * 1024);
+  /** Number of floats used. */
+  length = 0;
+
+  push(v: Vec | readonly number[], x = 0, y = 0, z = 0) {
+    if (this.length + 3 > this.data.length) {
+      const next = new Float32Array(this.data.length * 2);
+      next.set(this.data);
+      this.data = next;
+    }
+    this.data[this.length++] = v[0]! + x;
+    this.data[this.length++] = v[1]! + y;
+    this.data[this.length++] = v[2]! + z;
+  }
+
+  /** The used part, as a view on the same memory. */
+  view() {
+    return this.data.subarray(0, this.length);
+  }
+
+  /** The used part in a buffer of exactly that size (drops the spare capacity). */
+  trimmed() {
+    return this.data.slice(0, this.length);
+  }
+}
+
+export type Mesh = { pos: Triples; col: Triples; line: Triples };
+
+export const newMesh = (): Mesh => ({ pos: new Triples(), col: new Triples(), line: new Triples() });
 
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 /** Face brightness: top, the wall facing +z (left on screen), the wall facing +x (right on screen). */
@@ -28,13 +60,18 @@ function rgb(hex: string, shade: number): Vec {
 }
 
 export function segment(m: Mesh, a: Vec, b: Vec) {
-  m.line.push(...a, ...b);
+  m.line.push(a);
+  m.line.push(b);
 }
 
 export function tri(m: Mesh, a: Vec, b: Vec, c: Vec, hex: string, shade = TOP, outline = false) {
   const k = rgb(hex, shade);
-  m.pos.push(...a, ...b, ...c);
-  m.col.push(...k, ...k, ...k);
+  m.pos.push(a);
+  m.pos.push(b);
+  m.pos.push(c);
+  m.col.push(k);
+  m.col.push(k);
+  m.col.push(k);
   if (outline) {
     segment(m, a, b);
     segment(m, b, c);
@@ -133,11 +170,4 @@ export function hipRoof(m: Mesh, x: number, y: number, z: number, w: number, d: 
     tri(m, e.b, e.a, ridge[0], hex, 0.9, true);
   }
   box(m, (ridge[0][0] + ridge[1][0]) / 2, y + h - 0.04, (ridge[0][2] + ridge[1][2]) / 2, alongX ? 2 * r + 0.25 : 0.16, 0.14, alongX ? 0.16 : 2 * r + 0.25, '#3b4254');
-}
-
-/** Moves a finished mesh (used to build a model at the origin and drop it into the world). */
-export function place(into: Mesh, from: Mesh, x: number, y: number, z: number) {
-  for (let i = 0; i < from.pos.length; i += 3) into.pos.push(from.pos[i]! + x, from.pos[i + 1]! + y, from.pos[i + 2]! + z);
-  for (const c of from.col) into.col.push(c);
-  for (let i = 0; i < from.line.length; i += 3) into.line.push(from.line[i]! + x, from.line[i + 1]! + y, from.line[i + 2]! + z);
 }

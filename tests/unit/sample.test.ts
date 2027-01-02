@@ -46,7 +46,7 @@ describe('project buildings are not hidden', () => {
   // Every triangle of the static city, and rays from points on each project towards the camera.
   const tris = buildWorld().flatMap((m) => {
     const out: number[][] = [];
-    for (let i = 0; i < m.pos.length; i += 9) out.push(m.pos.slice(i, i + 9));
+    for (let i = 0; i < m.pos.length; i += 9) out.push(Array.from(m.pos.data.subarray(i, i + 9)));
     return out;
   });
   const blocked = (o: number[]) => {

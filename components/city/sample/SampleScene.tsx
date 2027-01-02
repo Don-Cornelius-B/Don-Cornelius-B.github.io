@@ -24,11 +24,11 @@ const drag = { moved: false };
 
 function toGeometry(m: Mesh) {
   const fill = new THREE.BufferGeometry();
-  fill.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
-  fill.setAttribute('color', new THREE.Float32BufferAttribute(m.col, 3));
+  fill.setAttribute('position', new THREE.BufferAttribute(m.pos.trimmed(), 3));
+  fill.setAttribute('color', new THREE.BufferAttribute(m.col.trimmed(), 3));
   fill.computeBoundingSphere();
   const line = new THREE.BufferGeometry();
-  line.setAttribute('position', new THREE.Float32BufferAttribute(m.line, 3));
+  line.setAttribute('position', new THREE.BufferAttribute(m.line.trimmed(), 3));
   line.computeBoundingSphere();
   return { fill, line };
 }
