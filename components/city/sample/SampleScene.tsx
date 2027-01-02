@@ -7,8 +7,7 @@ import * as THREE from 'three';
 import { CAMERA_DIR } from '@/lib/layout';
 import { placeById, type Place } from '@/lib/places';
 import type { Mesh } from '@/lib/sample/builder';
-import { TOWER_TOP } from '@/lib/sample/models';
-import { PAN, PITCH, buildProjects, buildWorld, toGround, toScreen, type Project } from '@/lib/sample/world';
+import { PAN, buildProjects, buildWorld, homeHeight, overviewZoom, toGround, toScreen, type Project } from '@/lib/sample/world';
 import { useCity } from '@/lib/store';
 import { prefersReducedMotion } from '../sceneState';
 
@@ -173,10 +172,11 @@ function Rig({ places, ids, projects }: { places: Place[]; ids: string[]; projec
   const view = useRef({ u: 0, v: 2, zoom: 20 });
   const first = useRef(true);
   const lastFocus = useRef<string | null>(null);
+  /** Where the visitor left the overview (null: never panned). "Back to city" returns here, not to the opening view. */
+  const rest = useRef<{ u: number; v: number } | null>(null);
   // Never so far out that the screen could show past the generated city, whatever its shape.
-  const overview = Math.max(size.width / 48, size.height / 34, 17);
-  // The opening view is raised just enough to show the whole tower behind the projects.
-  const home = Math.max(2, Math.min(7, toScreen(-PITCH, TOWER_TOP, -PITCH).v + 0.5 - size.height / overview / 2));
+  const overview = overviewZoom(size.width, size.height);
+  const home = homeHeight(size.height, overview);
 
   const apply = useMemo(() => () => placeCamera(camera, view.current), [camera]);
 
@@ -184,7 +184,7 @@ function Rig({ places, ids, projects }: { places: Place[]; ids: string[]; projec
   useLayoutEffect(() => {
     const place = placeById(places, focusId);
     const index = focusId ? ids.indexOf(focusId) : -1;
-    let goal = { u: 0, v: home, zoom: overview };
+    let goal = { u: rest.current?.u ?? 0, v: rest.current?.v ?? home, zoom: overview };
     if (index >= 0) {
       const p = projects[index]!;
       const zoom = overview * 2;
@@ -220,7 +220,9 @@ function Rig({ places, ids, projects }: { places: Place[]; ids: string[]; projec
     const move = (du: number, dv: number) => {
       view.current.u += du;
       view.current.v += dv;
-      apply();
+      apply(); // clamps
+      // Only panning the overview is remembered; looking around while zoomed in is not.
+      if (lastFocus.current === null) rest.current = { u: view.current.u, v: view.current.v };
       invalidate();
     };
     const down = (e: PointerEvent) => {
@@ -260,6 +262,25 @@ function Rig({ places, ids, projects }: { places: Place[]; ids: string[]; projec
       window.removeEventListener('keydown', key);
     };
   }, [gl, apply, invalidate]);
+
+  // Test-only: the sample is never in production builds, and this only runs in the e2e build.
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_E2E !== '1') return;
+    const api = {
+      view: () => ({ ...view.current }),
+      gliding: () => gsap.isTweening(view.current),
+      drawCalls: () => gl.info.render.calls,
+      triangles: () => gl.info.render.triangles,
+      screenOf: (i: number) => {
+        const p = projects[i];
+        if (!p) return null;
+        const v = new THREE.Vector3(p.x, p.h * 0.55, p.z).project(camera);
+        return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
+      },
+    };
+    (window as unknown as { __sample?: typeof api }).__sample = api;
+    return () => void delete (window as unknown as { __sample?: typeof api }).__sample;
+  }, [gl, camera, size, projects]);
 
   return null;
 }

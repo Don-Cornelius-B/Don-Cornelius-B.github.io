@@ -7,7 +7,7 @@ const walk = (dir) => {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p);
-    else if (/\.(js|html|txt)$/.test(name) && /__cityTest|illustrated|#c96f52/.test(readFileSync(p, 'utf8'))) hits.push(p);
+    else if (/\.(js|html|txt)$/.test(name) && /__cityTest|__sample|illustrated|#c96f52/.test(readFileSync(p, 'utf8'))) hits.push(p);
   }
 };
 walk('out');

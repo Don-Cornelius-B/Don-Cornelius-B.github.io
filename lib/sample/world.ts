@@ -23,6 +23,11 @@ export const PAN = { u: 22, v: 16 };
 /** Blocks are generated out to here, so no view at any pan position reaches an edge. */
 export const COVER = { u: PAN.u + MAX_VIEW.u / 2 + 10, v: PAN.v + MAX_VIEW.v / 2 + 12 };
 
+/** Pixels per world unit of the overview: never so far out that the screen could show past the generated city. */
+export const overviewZoom = (width: number, height: number) => Math.max(width / 48, height / 34, 17);
+/** Screen height the opening view is centred on: raised just enough to show the whole tower behind the projects. */
+export const homeHeight = (height: number, zoom: number) => Math.max(2, Math.min(7, toScreen(-PITCH, M.TOWER_TOP, -PITCH).v + 0.5 - height / zoom / 2));
+
 export type Project = { x: number; z: number; h: number; mesh: Mesh };
 
 /** Filler in front of the plot (towards the camera) stays low enough not to hide the project buildings. */
@@ -281,15 +286,24 @@ const SPECIAL: Record<string, 'temple' | 'pagoda' | 'tower' | 'park-x' | 'park-z
   '-1,2': 'pagoda',
 };
 
-/** The static city as a handful of chunks (so off-screen parts are skipped when drawing). */
-export function buildWorld(): Mesh[] {
-  const chunks = new Map<string, Mesh>();
+/** Grid positions of every block that is generated. */
+export function blockList(): [number, number][] {
+  const list: [number, number][] = [];
   const reach = Math.ceil((COVER.u + COVER.v / SIN) / PITCH) + 1;
   for (let i = -reach; i <= reach; i++)
     for (let j = -reach; j <= reach; j++) {
       const [cx, cz] = [i * PITCH, j * PITCH];
       const s = toScreen(cx, 0, cz);
-      if (Math.abs(s.u) > COVER.u || Math.abs(s.v) > COVER.v) continue;
+      if (Math.abs(s.u) <= COVER.u && Math.abs(s.v) <= COVER.v) list.push([i, j]);
+    }
+  return list;
+}
+
+/** The static city as a handful of chunks (so off-screen parts are skipped when drawing). */
+export function buildWorld(): Mesh[] {
+  const chunks = new Map<string, Mesh>();
+  for (const [i, j] of blockList()) {
+      const [cx, cz] = [i * PITCH, j * PITCH];
       const key = `${Math.floor(i / 2)},${Math.floor(j / 2)}`;
       let m = chunks.get(key);
       if (!m) chunks.set(key, (m = newMesh()));
