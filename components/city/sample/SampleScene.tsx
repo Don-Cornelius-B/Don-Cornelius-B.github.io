@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { CAMERA_DIR } from '@/lib/layout';
 import { placeById, type Place } from '@/lib/places';
 import type { Mesh } from '@/lib/sample/builder';
-import { PAN, buildProjects, buildWorld, homeHeight, overviewZoom, toGround, toScreen, type Project } from '@/lib/sample/world';
+import type { Chunk } from '@/lib/sample/world.worker';
+import { PAN, buildProjects, homeHeight, overviewZoom, toGround, toScreen, type Project } from '@/lib/sample/world';
 import { useCity } from '@/lib/store';
 import { prefersReducedMotion } from '../sceneState';
 
@@ -22,13 +23,13 @@ const noRaycast = () => null;
 /** True from the moment a press turns into a drag until the next press: such a release is not a click. */
 const drag = { moved: false };
 
-function toGeometry(m: Mesh) {
+function toGeometry(m: Chunk) {
   const fill = new THREE.BufferGeometry();
-  fill.setAttribute('position', new THREE.BufferAttribute(m.pos.trimmed(), 3));
-  fill.setAttribute('color', new THREE.BufferAttribute(m.col.trimmed(), 3));
+  fill.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
+  fill.setAttribute('color', new THREE.BufferAttribute(m.col, 3));
   fill.computeBoundingSphere();
   const line = new THREE.BufferGeometry();
-  line.setAttribute('position', new THREE.BufferAttribute(m.line.trimmed(), 3));
+  line.setAttribute('position', new THREE.BufferAttribute(m.line, 3));
   line.computeBoundingSphere();
   return { fill, line };
 }
@@ -84,8 +85,19 @@ function useMaterials(look: Look) {
   return mats;
 }
 
-function World({ look }: { look: Look }) {
-  const chunks = useMemo(() => buildWorld().map(toGeometry), []);
+const trimmed = (m: Mesh): Chunk => ({ pos: m.pos.trimmed(), col: m.col.trimmed(), line: m.line.trimmed() });
+
+function World({ look, world, onDrawn }: { look: Look; world: Chunk[]; onDrawn: () => void }) {
+  const chunks = useMemo(() => world.map(toGeometry), [world]);
+  const invalidate = useThree((s) => s.invalidate);
+  // Two frames after the geometry is mounted, the city is on screen.
+  const report = useRef(onDrawn);
+  useEffect(() => {
+    let second = 0;
+    invalidate();
+    const first = requestAnimationFrame(() => (second = requestAnimationFrame(() => report.current())));
+    return () => (cancelAnimationFrame(first), cancelAnimationFrame(second));
+  }, [chunks, invalidate]);
   const mats = useMaterials(look);
   useEffect(() => () => chunks.forEach((c) => (c.fill.dispose(), c.line.dispose())), [chunks]);
   return (
@@ -104,7 +116,7 @@ function World({ look }: { look: Look }) {
 }
 
 function Building({ id, title, project, look, tooltip, onSelect }: { id: string; title: string; project: Project; look: Look; tooltip: RefObject<HTMLDivElement | null>; onSelect: Select }) {
-  const geo = useMemo(() => toGeometry(project.mesh), [project]);
+  const geo = useMemo(() => toGeometry(trimmed(project.mesh)), [project]);
   const mats = useMaterials(look);
   const invalidate = useThree((s) => s.invalidate);
   const fill = useRef<THREE.Mesh>(null);
@@ -285,7 +297,7 @@ function Rig({ places, ids, projects }: { places: Place[]; ids: string[]; projec
   return null;
 }
 
-export default function SampleScene({ look, places, tooltip, onReady, onLost, onSelect }: { look: Look; places: Place[]; tooltip: RefObject<HTMLDivElement | null>; onReady: () => void; onLost: () => void; onSelect: Select }) {
+export default function SampleScene({ look, places, world, tooltip, onReady, onDrawn, onLost, onSelect }: { look: Look; places: Place[]; world: Chunk[] | null; tooltip: RefObject<HTMLDivElement | null>; onReady: () => void; onDrawn: () => void; onLost: () => void; onSelect: Select }) {
   const mine = useMemo(() => places.filter((p) => p.kind === 'project' && p.district === 'cloud'), [places]);
   const projects = useMemo(() => buildProjects(mine.length), [mine]);
   const ids = useMemo(() => mine.slice(0, projects.length).map((p) => p.id), [mine, projects]);
@@ -314,7 +326,7 @@ export default function SampleScene({ look, places, tooltip, onReady, onLost, on
       }}
     >
       <color attach="background" args={[ROAD]} />
-      <World look={look} />
+      {world && <World look={look} world={world} onDrawn={onDrawn} />}
       {projects.map((p, i) => (
         <Building key={ids[i]} id={ids[i]!} title={mine[i]!.title} project={p} look={look} tooltip={tooltip} onSelect={onSelect} />
       ))}

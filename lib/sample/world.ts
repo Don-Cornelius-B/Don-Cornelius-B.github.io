@@ -308,9 +308,11 @@ export function blockList(): [number, number][] {
 }
 
 /** The static city as a handful of chunks (so off-screen parts are skipped when drawing). */
-export function buildWorld(): Mesh[] {
+export function buildWorld(onProgress?: (done: number, total: number) => void): Mesh[] {
   const chunks = new Map<string, Mesh>();
-  for (const [i, j] of blockList()) {
+  const blocks = blockList();
+  for (const [index, [i, j]] of blocks.entries()) {
+      if (index % 8 === 0) onProgress?.(index, blocks.length);
       const [cx, cz] = [i * PITCH, j * PITCH];
       const key = `${Math.floor(i / 2)},${Math.floor(j / 2)}`;
       let m = chunks.get(key);

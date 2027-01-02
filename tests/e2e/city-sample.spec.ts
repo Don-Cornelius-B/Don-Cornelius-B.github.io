@@ -12,6 +12,7 @@ async function ready(page: Page, url = LOOK) {
   if (page.viewportSize()!.width > 900) await page.setViewportSize({ width: 960, height: 600 });
   await page.addInitScript(() => localStorage.setItem('portfolio-city-hint-seen', '1'));
   await gotoCity(page, url);
+  await page.locator('[data-city-scene-ready]').waitFor({ timeout: 60_000 });
   await page.waitForFunction(() => !!(window as unknown as { __sample?: Api }).__sample, undefined, { timeout: 60_000 });
   await settle(page);
 }
@@ -142,6 +143,23 @@ test('no serious accessibility violations, drawer open', async ({ page }) => {
   await openPlaces(page);
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+});
+
+test('a loading screen with progress and a Recruiter view link shows before any JavaScript bundle arrives', async ({ page }) => {
+  await page.route('**/_next/**/*.js', (route) => route.abort());
+  await page.goto(LOOK);
+  await expect(page.getByRole('status')).toHaveText('Loading the city…');
+  await expect(page.locator('#sample-loading-bar')).toBeVisible();
+  await page.locator('#sample-loading a', { hasText: 'Recruiter view' }).click();
+  await expect(page).toHaveURL(/\/resume\/$/);
+  expect(await page.evaluate(() => localStorage.getItem('portfolio-mode'))).toBe('recruiter');
+});
+
+test('the loading screen counts up and goes away once the city is drawn; plain /city/ never shows it', async ({ page }) => {
+  await ready(page);
+  await expect(page.locator('#sample-loading')).toBeHidden();
+  await gotoCity(page);
+  await expect(page.locator('#sample-loading')).toBeHidden();
 });
 
 test('plain /city/ is still the current city', async ({ page }) => {

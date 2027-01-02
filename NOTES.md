@@ -75,3 +75,4 @@ Measured with `node scripts/perf-sample.mjs` on this PC (Intel UHD 620, headless
 - Without a GPU (software renderer, 1x, one run): glide median 313 ms vs 63 ms (phone), 604 ms vs 167 ms (desktop).
 - Geometry: about 500k triangles and 460k outline segments in total (about 45 MB of GPU buffers); 115-190k triangles visible vs 3k today. Draw calls 27-39 vs 26.
 - Not verified on a real phone.
+- Load-time work (cost options 4, 3, 1, look unchanged, pixel-identical opening view). First drawn frame at 4x CPU, old -> new: desktop 7.9 s -> 2.5 s, phone 5.7 s -> 3.1 s (today's city: 2.2 / 2.8 s). Step by step at 4x (desktop / phone): generate only reachable blocks 6.3 / 4.7 s; typed arrays 3.6 / 3.5 s; web worker 2.5 / 3.1 s. Chrome's CPU throttle does not slow workers (about 0.3 s generation at every rate), so a slow phone will be up to about 1 s worse than these. The loading screen is static HTML (components/ui/SampleLoading.tsx). Still not verified on a real phone.

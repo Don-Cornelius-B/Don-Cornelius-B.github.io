@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { SampleCanvas, sampleLook, type Look } from 'city-sample';
+import { SampleCanvas, endSampleLoading, sampleLook, type Look } from 'city-sample';
 import { CityCanvas } from '@/components/ui/CityCanvas';
 import { CityHint } from '@/components/ui/CityHint';
 import { NoWebGLNotice } from '@/components/ui/NoWebGLNotice';
@@ -66,6 +66,10 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
     setGl(hasWebGL() ? 'yes' : 'no'); // eslint-disable-line react-hooks/set-state-in-effect
     setLook(sampleLook(window.location.search));
   }, []);
+
+  useEffect(() => {
+    if (gl === 'no') endSampleLoading(); // the list is the content: nothing else is coming
+  }, [gl]);
 
   // History model: the overview is `/city/`; an open place is ONE extra entry marked with CITY_MARK.
   // Opening from the overview pushes it, switching place while open replaces it, closing goes Back.

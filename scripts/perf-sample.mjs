@@ -78,6 +78,7 @@ const stop = () => ((window.__on = false), window.__gaps);
 async function glide(page, variant) {
   const hooks = VARIANTS[variant].hooks;
   await page.waitForFunction((h) => !!window[h], hooks, { timeout: 120000 });
+  await page.locator('[data-city-scene-ready]').waitFor({ timeout: 240000 });
   await page.getByRole('button', { name: 'Places', exact: true }).click();
   await page.evaluate(record);
   await page.locator('nav [data-place="autoguard-loop"]').click();
@@ -127,7 +128,8 @@ for (const device of Object.keys(DEVICES)) {
         const a = await open(variant, device, VARIANTS[variant].load, rate);
         const first = await a.page.evaluate(() => window.__gl.first);
         await a.page.waitForLoadState('networkidle');
-        (results.load[key] ??= []).push({ first, bytes: a.wire.bytes, overview: await a.page.evaluate(() => window.__gl.last) });
+        const worker = await a.page.evaluate(() => window.__sampleWorkerMs ?? 0);
+        (results.load[key] ??= []).push({ first, worker, bytes: a.wire.bytes, overview: await a.page.evaluate(() => window.__gl.last) });
         await a.context.close();
         if (loadOnly) {
           console.error('done', key, rep + 1);
@@ -160,7 +162,7 @@ for (const key of Object.keys(results.load)) {
   const l = results.load[key];
   const fr = results.frames[key];
   if (loadOnly) {
-    console.log(`${key.padEnd(18)} KB ${Math.round(median(l.map((x) => x.bytes)) / 1024)}  first-frame ${Math.round(median(l.map((x) => x.first)))}ms  (runs ${l.map((x) => Math.round(x.first)).join(' ')})  tris ${l[0].overview.tris}`);
+    console.log(`${key.padEnd(18)} KB ${Math.round(median(l.map((x) => x.bytes)) / 1024)}  first-frame ${Math.round(median(l.map((x) => x.first)))}ms  (runs ${l.map((x) => Math.round(x.first)).join(' ')})  worker ${Math.round(median(l.map((x) => x.worker)))}ms  tris ${l[0].overview.tris}`);
     continue;
   }
   console.log(

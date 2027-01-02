@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { SampleLoading } from 'city-sample-loading';
 import { CityShell } from '@/components/ui/CityShell';
 import { content } from '@/content';
 import { publicContent } from '@/content/publish';
@@ -13,6 +14,7 @@ export default function City() {
   return (
     <div className="min-h-dvh bg-slate-950">
       <CityShell places={places} view={view} />
+      <SampleLoading />
     </div>
   );
 }

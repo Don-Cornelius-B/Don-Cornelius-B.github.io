@@ -9,6 +9,7 @@ const nextConfig = {
   turbopack: {
     resolveAlias: {
       'city-sample': sample ? './components/ui/SampleCanvas.tsx' : './components/ui/SampleCanvas.stub.tsx',
+      'city-sample-loading': sample ? './components/ui/SampleLoading.tsx' : './components/ui/SampleLoading.stub.tsx',
       'city-test-hook': e2e ? './components/city/TestHook.tsx' : './components/city/TestHook.stub.tsx',
     },
   },
