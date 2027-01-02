@@ -16,15 +16,17 @@ export const toGround = (u: number, v: number) => {
   return { x: (sum + diff) / 2, z: (sum - diff) / 2 };
 };
 
-/** The widest and tallest slice of the city (screen units) a viewport may ever show: the zoom never goes below this. */
-export const MAX_VIEW = { u: 62, v: 54 };
+/** The widest and tallest slice of the city (screen units) a viewport may ever show: overviewZoom never goes below this. */
+export const MAX_VIEW = { u: 48, v: 34 };
 /** How far the view centre may be panned from the start. */
 export const PAN = { u: 22, v: 16 };
-/** Blocks are generated out to here, so no view at any pan position reaches an edge. */
-export const COVER = { u: PAN.u + MAX_VIEW.u / 2 + 10, v: PAN.v + MAX_VIEW.v / 2 + 12 };
+/** The furthest any view reaches: half a screen past the pan limit, plus a little slack. */
+export const COVER = { u: PAN.u + MAX_VIEW.u / 2 + 1, v: PAN.v + MAX_VIEW.v / 2 + 1 };
+/** A building below the screen can stick up into it by about this much (screen units). */
+const TALLEST = 10;
 
 /** Pixels per world unit of the overview: never so far out that the screen could show past the generated city. */
-export const overviewZoom = (width: number, height: number) => Math.max(width / 48, height / 34, 17);
+export const overviewZoom = (width: number, height: number) => Math.max(width / MAX_VIEW.u, height / MAX_VIEW.v, 17);
 /** Screen height the opening view is centred on: raised just enough to show the whole tower behind the projects. */
 export const homeHeight = (height: number, zoom: number) => Math.max(2, Math.min(7, toScreen(-PITCH, M.TOWER_TOP, -PITCH).v + 0.5 - height / zoom / 2));
 
@@ -286,15 +288,21 @@ const SPECIAL: Record<string, 'temple' | 'pagoda' | 'tower' | 'park-x' | 'park-z
   '-1,2': 'pagoda',
 };
 
-/** Grid positions of every block that is generated. */
+/**
+ * Grid positions of every block that can ever be seen: its diamond on screen touches the area the camera can reach
+ * (extended downwards, because tall buildings below the screen still show).
+ */
 export function blockList(): [number, number][] {
   const list: [number, number][] = [];
-  const reach = Math.ceil((COVER.u + COVER.v / SIN) / PITCH) + 1;
+  const reach = Math.ceil((COVER.u + (COVER.v + TALLEST) / SIN) / PITCH) + 1;
+  // Half-width and half-height of one block's cell on screen.
+  const [cellU, cellV] = [PITCH / Math.SQRT2, (PITCH / Math.SQRT2) * SIN];
   for (let i = -reach; i <= reach; i++)
     for (let j = -reach; j <= reach; j++) {
-      const [cx, cz] = [i * PITCH, j * PITCH];
-      const s = toScreen(cx, 0, cz);
-      if (Math.abs(s.u) <= COVER.u && Math.abs(s.v) <= COVER.v) list.push([i, j]);
+      const s = toScreen(i * PITCH, 0, j * PITCH);
+      const beyondU = Math.max(0, Math.abs(s.u) - COVER.u);
+      const beyondV = Math.max(0, s.v - COVER.v, -s.v - COVER.v - TALLEST);
+      if (beyondU / cellU + beyondV / cellV <= 1) list.push([i, j]);
     }
   return list;
 }

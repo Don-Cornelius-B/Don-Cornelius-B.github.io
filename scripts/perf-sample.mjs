@@ -7,7 +7,9 @@ import { chromium } from '@playwright/test';
 
 const [prodDir, sampleDir, e2eDir] = process.argv.slice(2);
 const software = process.argv.includes('--software');
-const REPS = software ? 1 : 3;
+// --load-only: just bytes and first frame (no glide or pan timings).
+const loadOnly = process.argv.includes('--load-only');
+const REPS = software ? 1 : Number(process.env.REPS ?? 5);
 const RATES = software ? [1] : [1, 4, 6];
 const servers = [prodDir, sampleDir, e2eDir].map((dir, i) => spawn('npx', ['serve', `"${dir}"`, '-l', String(3401 + i)], { shell: true, stdio: 'ignore' }));
 await new Promise((r) => setTimeout(r, 6000));
@@ -20,7 +22,7 @@ const DEVICES = {
 const browser = await chromium.launch({ channel: 'chromium', args: software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 
 // Counts WebGL draws without any hook in the site: first drawn frame, and the calls/triangles of the latest frame.
-const probe = () => {
+const probe = (minTris) => {
   localStorage.setItem('portfolio-city-hint-seen', '1');
   const s = (window.__gl = { first: 0, calls: 0, tris: 0, last: { calls: 0, tris: 0 } });
   for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
@@ -34,7 +36,8 @@ const probe = () => {
   const frame = () => {
     if (s.calls) {
       s.last = { calls: s.calls, tris: Math.round(s.tris) };
-      if (!s.first) s.first = performance.now();
+      // A ground plane or an empty canvas is not "the city": wait for a frame with real geometry in it.
+      if (!s.first && s.last.tris >= minTris) s.first = performance.now();
       s.calls = s.tris = 0;
     }
     requestAnimationFrame(frame);
@@ -45,7 +48,7 @@ const probe = () => {
 async function open(variant, device, port, rate) {
   const context = await browser.newContext(DEVICES[device]);
   const page = await context.newPage();
-  await page.addInitScript(probe);
+  await page.addInitScript(probe, variant === 'sample' ? 20000 : 500);
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
   const wire = { bytes: 0 };
@@ -126,6 +129,10 @@ for (const device of Object.keys(DEVICES)) {
         await a.page.waitForLoadState('networkidle');
         (results.load[key] ??= []).push({ first, bytes: a.wire.bytes, overview: await a.page.evaluate(() => window.__gl.last) });
         await a.context.close();
+        if (loadOnly) {
+          console.error('done', key, rep + 1);
+          continue;
+        }
         // frame times: hook build
         const b = await open(variant, device, 3403, 1);
         await b.page.waitForTimeout(1500);
@@ -152,6 +159,10 @@ console.log(`renderer: ${software ? 'software' : 'GPU'}, ${REPS} run(s) each; fr
 for (const key of Object.keys(results.load)) {
   const l = results.load[key];
   const fr = results.frames[key];
+  if (loadOnly) {
+    console.log(`${key.padEnd(18)} KB ${Math.round(median(l.map((x) => x.bytes)) / 1024)}  first-frame ${Math.round(median(l.map((x) => x.first)))}ms  (runs ${l.map((x) => Math.round(x.first)).join(' ')})  tris ${l[0].overview.tris}`);
+    continue;
+  }
   console.log(
     `${key.padEnd(18)} KB ${Math.round(median(l.map((x) => x.bytes)) / 1024)}  first-frame ${Math.round(median(l.map((x) => x.first)))}ms  overview calls ${l[0].overview.calls} tris ${l[0].overview.tris}  zoomed calls ${fr[0].zoomed.calls}  glide ${stats(fr, (x) => x.glide)} (${median(fr.map((x) => x.glide.length))} frames)  pan ${stats(fr, (x) => x.pan)}${fr[0].pan ? ` (${median(fr.map((x) => x.pan.length))} frames)` : ''}`,
   );

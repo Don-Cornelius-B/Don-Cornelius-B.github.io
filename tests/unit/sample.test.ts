@@ -26,6 +26,13 @@ describe('no city edge at any screen size', () => {
     expect(COVER.v).toBeGreaterThan(PAN.v + MAX_VIEW.v / 2);
   });
 
+  it('does not generate far more than can ever be seen', () => {
+    // The reachable screen area, in units of one block cell.
+    const cell = (2 * PITCH) / Math.SQRT2;
+    const reachable = (2 * COVER.u * 2 * COVER.v) / ((cell * cell * Math.sin(Math.atan(1 / Math.SQRT2))) / 2);
+    expect(built.size).toBeLessThan(reachable * 1.8);
+  });
+
   it('opens with the whole tower on screen on desktop sizes', () => {
     for (const [w, h] of [[1440, 900], [1920, 1080], [390, 844]] as const) {
       const zoom = overviewZoom(w, h);
