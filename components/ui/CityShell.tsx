@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { SampleCanvas, sampleLook, type Look } from 'city-sample';
 import { CityCanvas } from '@/components/ui/CityCanvas';
 import { CityHint } from '@/components/ui/CityHint';
 import { NoWebGLNotice } from '@/components/ui/NoWebGLNotice';
@@ -8,11 +9,18 @@ import { PanelCard } from '@/components/ui/PanelCard';
 import { PlacesMenu } from '@/components/ui/PlacesMenu';
 import { SwitchMode } from '@/components/ui/SwitchMode';
 import type { PublicView } from '@/content/publish';
-import { DISTRICTS, parsePlaceParam, placeById, placeHref, type Place } from '@/lib/places';
+import { DISTRICTS, parsePlaceParam, placeById, type Place } from '@/lib/places';
 import { useCity } from '@/lib/store';
 import { hasWebGL } from '@/lib/webgl';
 
 const CITY_MARK = 'cityPlace';
+/** The current address with `?place=` set or removed; anything else in the query (the dev-only `?look=`) is kept. */
+function hrefFor(id: string | null) {
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set('place', id);
+  else url.searchParams.delete('place');
+  return url.pathname + url.search;
+}
 const isMarked = () => (window.history.state as Record<string, unknown> | null)?.[CITY_MARK] === true;
 
 /** Shown while a district is in focus in the scene: its name and the way back. Its buildings stay clickable behind it. */
@@ -51,10 +59,12 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
   const place = placeById(places, placeId);
   const [gl, setGl] = useState<'unknown' | 'yes' | 'no'>('unknown');
   const [drawer, setDrawer] = useState(false);
+  const [look, setLook] = useState<Look | null>(null);
 
   // The 3D scene is an extra: without WebGL (or if the context is lost) the list and panels still work.
   useEffect(() => {
     setGl(hasWebGL() ? 'yes' : 'no'); // eslint-disable-line react-hooks/set-state-in-effect
+    setLook(sampleLook(window.location.search));
   }, []);
 
   // History model: the overview is `/city/`; an open place is ONE extra entry marked with CITY_MARK.
@@ -65,8 +75,8 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
     const fromUrl = () => setPlaceId(parsePlaceParam(window.location.search, places));
     const id = parsePlaceParam(window.location.search, places);
     if (id && !isMarked()) {
-      window.history.replaceState(null, '', placeHref(null, window.location.pathname));
-      window.history.pushState({ [CITY_MARK]: true }, '', placeHref(id, window.location.pathname));
+      window.history.replaceState(null, '', hrefFor(null));
+      window.history.pushState({ [CITY_MARK]: true }, '', hrefFor(id));
     }
     fromUrl();
     root.current?.setAttribute('data-city-ready', 'true'); // lets tests wait for hydration
@@ -81,18 +91,17 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
       useCity.getState().setPreviewId(null);
       const current = useCity.getState().placeId;
       if (id === current) return;
-      const base = window.location.pathname;
       if (id === null) {
         // Close: step back onto the overview entry (no new entry). Fall back to replace if this entry isn't ours.
         if (isMarked()) window.history.back();
         else {
-          window.history.replaceState(null, '', placeHref(null, base));
+          window.history.replaceState(null, '', hrefFor(null));
           setPlaceId(null);
         }
         return;
       }
-      if (current === null) window.history.pushState({ [CITY_MARK]: true }, '', placeHref(id, base));
-      else window.history.replaceState({ [CITY_MARK]: true }, '', placeHref(id, base));
+      if (current === null) window.history.pushState({ [CITY_MARK]: true }, '', hrefFor(id));
+      else window.history.replaceState({ [CITY_MARK]: true }, '', hrefFor(id));
       setPlaceId(id);
     },
     [setPlaceId],
@@ -179,11 +188,12 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
   return (
     <div ref={root} className="text-white">
       <main id="main">
-        {gl === 'yes' && <CityCanvas places={places} onLost={() => setGl('no')} onSelect={selectFromScene} />}
-        {place && place.kind === 'district' && (
+        {gl === 'yes' && !look && <CityCanvas places={places} onLost={() => setGl('no')} onSelect={selectFromScene} />}
+        {gl === 'yes' && look && <SampleCanvas look={look} places={places} onLost={() => setGl('no')} onSelect={selectFromScene} />}
+        {place && place.kind === 'district' && (!look || place.id === 'cloud') && (
           <DistrictChip name={DISTRICTS.find((d) => d.id === place.id)!.name} onClose={close} headingRef={heading} />
         )}
-        {place && place.kind !== 'district' && (
+        {place && (place.kind !== 'district' || (look && place.id !== 'cloud')) && (
           <PanelCard
             place={place}
             places={places}
@@ -208,7 +218,7 @@ export function CityShell({ places, view }: { places: Place[]; view: PublicView 
             <PlacesMenu places={places} activeId={placeId} onSelect={select} onPreview={preview} />
           </div>
         </div>
-        <div className="pointer-events-auto">
+        <div className={look ? 'pointer-events-auto rounded bg-slate-950/85' : 'pointer-events-auto'}>
           <SwitchMode current="explorer" tone="dark" />
         </div>
       </header>
