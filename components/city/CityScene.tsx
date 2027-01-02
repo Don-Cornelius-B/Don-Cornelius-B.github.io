@@ -8,27 +8,21 @@ import * as THREE from 'three';
 import { CAMERA_DIR, CAMERA_DISTANCE, cityPoints, frameBox, hitSide, layoutCity, type Block, type Insets, type Orientation, type Slab } from '@/lib/layout';
 import { PALETTE } from '@/lib/palette';
 import { DISTRICTS, placeById, type Place } from '@/lib/places';
-import { glow, hexToHsl } from '@/lib/colors';
+import { buildingSpec } from '@/lib/buildings';
+import { buildBuildingGeometry } from './buildingGeometry';
 import { useCity } from '@/lib/store';
 import { prefersReducedMotion, sceneState } from './sceneState';
 
-/** Greybox city: flat-coloured blocks on district slabs. No art yet. */
-
+/** The city: one merged mesh per building on a slab per district (shapes in lib/buildings.ts, colours in lib/palette.ts). */
 
 /** A selected block rises by this much. */
 const LIFT = 0.35;
-/** How strongly a block or slab is highlighted (richer, slightly lighter, same hue) when selected, previewed or hovered. */
-const SELECTED_GLOW = 0.4;
-const PREVIEW_GLOW = 0.3;
-const HOVER_GLOW = 0.18;
+/** Selected, previewed and hovered buildings glow in their own district colour (emissive), so the hue is kept. */
+const SELECTED_GLOW = 0.34;
+const PREVIEW_GLOW = 0.26;
+const HOVER_GLOW = 0.16;
 /** A focused district gets a bright rim of its own colour around its slab; the slab and buildings keep their colours. */
 const HALO_MARGIN = 0.5;
-const colorFrom = (hex: THREE.Color, amount: number) => {
-  const hsl = hexToHsl('#' + hex.getHexString());
-  const c = glow(hsl, amount);
-  return new THREE.Color().setHSL(c.h, c.s, c.l, THREE.SRGBColorSpace); // sRGB, like hexToHsl: the default working space is linear and would wash the colour out
-};
-/** Side of the slab/block matters little; what matters is that pointer type decides tooltips and taps. */
 const isTouch = (e: { nativeEvent: Event }) => ((e.nativeEvent as PointerEvent).pointerType ?? 'mouse') !== 'mouse';
 /** Width kept free for the desktop panel (26rem + its 1rem margin + a gap) when a building is open. */
 const PANEL_INSET = 448;
@@ -64,6 +58,12 @@ function BlockMesh({ block, title, tip, onTap }: { block: Block; title: string; 
   const invalidate = useThree((s) => s.invalidate);
   const advance = useThree((s) => s.advance);
   const base = useMemo(() => new THREE.Color(PALETTE[block.district].block), [block.district]);
+  // One merged geometry per building (vertex colours), so it stays a single draw call.
+  const geometry = useMemo(() => {
+    const spec = buildingSpec(block.kind as 'project', block.district, block.variant, block.w, block.d);
+    return buildBuildingGeometry(spec.parts, block.district, block.variant, spec.height);
+  }, [block.kind, block.district, block.variant, block.w, block.d]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   const hot = useRef(false);
   const restY = block.h / 2;
 
@@ -75,7 +75,7 @@ function BlockMesh({ block, title, tip, onTap }: { block: Block; title: string; 
     const selected = placeId === block.id;
     const previewed = previewId === block.id;
     const amount = selected ? SELECTED_GLOW : previewed ? PREVIEW_GLOW : hot.current ? HOVER_GLOW : 0;
-    (m.material as THREE.MeshLambertMaterial).color.copy(amount ? colorFrom(base, amount) : base);
+    (m.material as THREE.MeshLambertMaterial).emissive.copy(base).multiplyScalar(amount);
     const y = restY + (selected ? LIFT : 0);
     if (Math.abs(g.position.y - y) > 1e-4) {
       gsap.killTweensOf(g.position);
@@ -128,9 +128,8 @@ function BlockMesh({ block, title, tip, onTap }: { block: Block; title: string; 
         apply();
       }}
     >
-      <mesh ref={body}>
-        <boxGeometry args={[block.w, block.h, block.d]} />
-        <meshLambertMaterial color={base} />
+      <mesh ref={body} geometry={geometry}>
+        <meshLambertMaterial vertexColors />
       </mesh>
       {/* Invisible, padded tap area (never drawn). Resized when the zoom changes, see Rig. */}
       <mesh ref={hit} visible={false}>

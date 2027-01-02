@@ -19,11 +19,3 @@ export function hexToHsl(hex: string): HSL {
   else h = (r - g) / d + 4;
   return { h: (h * 60 + 360) % 360 / 360, s, l };
 }
-
-/**
- * A highlight that keeps the colour's own hue and makes it richer and a little lighter
- * (lightness is capped so it never drifts towards white or grey). `amount` 0 = unchanged.
- */
-export function glow(c: HSL, amount: number): HSL {
-  return { h: c.h, s: Math.min(1, c.s + (1 - c.s) * amount * 0.8), l: Math.max(c.l, Math.min(0.6, c.l + (1 - c.l) * amount * 0.45)) };
-}

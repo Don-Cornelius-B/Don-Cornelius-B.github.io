@@ -1,3 +1,4 @@
+import { buildingSpec } from '@/lib/buildings';
 import { DISTRICTS, type DistrictId, type Place } from '@/lib/places';
 
 /** Pure greybox layout: where each district slab and building block sits. x is right, z is towards the viewer. */
@@ -8,14 +9,14 @@ export const GAP = 2; // space between slabs
 const MIN_SLAB = 5;
 
 export type Slab = { id: DistrictId; x: number; z: number; w: number; d: number };
-export type Block = { id: string; kind: Place['kind']; district: DistrictId; x: number; z: number; w: number; d: number; h: number };
+export type Block = { id: string; kind: Place['kind']; district: DistrictId; x: number; z: number; w: number; d: number; h: number; /** Index inside its district: picks the building's look. */ variant: number };
 export type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number; maxH: number };
 
-const DIMS: Record<Exclude<Place['kind'], 'district'>, { w: number; d: number; h: number }> = {
-  project: { w: 1.6, d: 1.6, h: 1.5 },
-  achievement: { w: 1.2, d: 1.2, h: 0.7 },
-  education: { w: 1.6, d: 1.6, h: 1 },
-  about: { w: 2, d: 2, h: 1.4 },
+const DIMS: Record<Exclude<Place['kind'], 'district'>, { w: number; d: number }> = {
+  project: { w: 1.8, d: 1.8 },
+  achievement: { w: 1.4, d: 1.4 },
+  education: { w: 1.8, d: 1.8 },
+  about: { w: 2.2, d: 2.2 },
 };
 
 export type Orientation = 'landscape' | 'portrait';
@@ -76,7 +77,9 @@ export function layoutCity(places: Place[], orientation: Orientation = 'landscap
       // Centre the grid inside the slab.
       const x = slab.x + (col - (cols - 1) / 2) * CELL;
       const z = slab.z + (row - (rows - 1) / 2) * CELL;
-      blocks.push({ id: p.id, kind: p.kind, district: slab.id, x, z, ...dims });
+      // The shape decides the height, so the camera framing and tap areas follow the real building.
+      const h = buildingSpec(p.kind as keyof typeof DIMS, slab.id, i, dims.w, dims.d).height;
+      blocks.push({ id: p.id, kind: p.kind, district: slab.id, x, z, w: dims.w, d: dims.d, h, variant: i });
     });
   }
 

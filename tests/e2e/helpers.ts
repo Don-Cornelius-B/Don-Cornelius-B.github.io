@@ -58,3 +58,32 @@ export async function pixelHsl(page: Page, x: number, y: number): Promise<Hsl> {
   const h = d === 0 ? 0 : max === R ? (((G - B) / d) % 6) / 6 : max === G ? ((B - R) / d + 2) / 6 : ((R - G) / d + 4) / 6;
   return { h: (h + 1) % 1, s, l };
 }
+
+/** Colours of many rendered pixels from ONE screenshot (CSS px coordinates). */
+export async function pixelsHsl(page: Page, points: { x: number; y: number }[]): Promise<Hsl[]> {
+  const png = await page.screenshot();
+  const rgb = await page.evaluate(
+    async ([b64, pts]) => {
+      const bytes = Uint8Array.from(atob(b64 as string), (c) => c.charCodeAt(0));
+      const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const scale = bmp.width / innerWidth;
+      const c = document.createElement('canvas');
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(bmp, 0, 0);
+      return (pts as { x: number; y: number }[]).map((p) => Array.from(ctx.getImageData(Math.round(p.x * scale), Math.round(p.y * scale), 1, 1).data.slice(0, 3)));
+    },
+    [png.toString('base64'), points] as const,
+  );
+  return rgb.map(([r, g, b]) => {
+    const [R, G, B] = [r! / 255, g! / 255, b! / 255];
+    const max = Math.max(R, G, B);
+    const min = Math.min(R, G, B);
+    const l = (max + min) / 2;
+    const d = max - min;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    const h = d === 0 ? 0 : max === R ? (((G - B) / d) % 6) / 6 : max === G ? ((B - R) / d + 2) / 6 : ((R - G) / d + 4) / 6;
+    return { h: (h + 1) % 1, s, l };
+  });
+}

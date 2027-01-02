@@ -19,6 +19,7 @@ type TestApi = {
   lift: (id: string) => number;
   isEmpty: (x: number, y: number) => boolean;
   preview: () => string | null;
+  bodyPoints: (id: string) => { x: number; y: number }[];
   frames: () => number;
   dpr: () => number;
   loseContext: () => boolean;
@@ -50,6 +51,18 @@ export default function TestHook({ blocks, slabs, insets }: { blocks: Block[]; s
         return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
       },
       preview: () => useCity.getState().previewId,
+      // A grid of screen points over the building's footprint at low height (walls, roofs in front, trim...), for colour sampling.
+      bodyPoints: (id) => {
+        const b = blocks.find((x) => x.id === id);
+        if (!b) return [];
+        const pts: { x: number; y: number }[] = [];
+        for (let i = -4; i <= 4; i++)
+          for (let j = -4; j <= 4; j++) {
+            const v = new THREE.Vector3(b.x + (i / 4) * 0.45 * b.w, 0.35 * b.h, b.z + (j / 4) * 0.45 * b.d).project(camera);
+            pts.push({ x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height });
+          }
+        return pts;
+      },
       frames: () => gl.info.render.frame,
       dpr: () => gl.getPixelRatio(),
       loseContext: () => {

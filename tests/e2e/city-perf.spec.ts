@@ -103,6 +103,8 @@ test('draw calls stay under 100 in every state', async ({ page }) => {
   console.log('DRAWCALLS', JSON.stringify(seen));
   for (const [state, n] of Object.entries(seen)) expect(n, state).toBeLessThan(100);
   for (const [state, n] of Object.entries(seen)) expect(n, state).toBeGreaterThan(5);
+  // One merged mesh per building: the overview must stay near its Phase 4 count (21). A jump means a building was split.
+  expect(seen.overview!, 'overview draw calls vs Phase 4 baseline of 21').toBeLessThanOrEqual(24);
 });
 
 test('rendering is on demand: no frames are drawn while nothing changes', async ({ page }) => {
