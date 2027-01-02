@@ -17,6 +17,9 @@ export const sceneState = {
   blockDims: new Map<string, { w: number; d: number; h: number }>(),
   /** Invisible, padded tap areas by place id. */
   hits: new Map<string, Object3D>(),
+  /** Props meshes and slab meshes by district id (test hook). */
+  propMeshes: new Map<string, Mesh>(),
+  slabMeshes: new Map<string, Mesh>(),
   /** Focus-rim plates by district id (test hook). */
   halos: new Map<string, Mesh>(),
 };

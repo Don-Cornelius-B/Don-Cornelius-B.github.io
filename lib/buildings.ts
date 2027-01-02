@@ -8,7 +8,7 @@ import type { DistrictId, Place } from '@/lib/places';
 
 export type Role = 'wall' | 'roof' | 'trim' | 'dark' | 'glow' | 'white' | 'gold';
 export type Shape = 'box' | 'cyl' | 'cone' | 'pyramid' | 'gable' | 'dome';
-export type Part = {
+export type Part<R extends string = Role> = {
   shape: Shape;
   x: number;
   y: number;
@@ -18,7 +18,7 @@ export type Part = {
   h: number;
   /** Extent along z (ignored for cyl, cone, dome: they use w). */
   d: number;
-  role: Role;
+  role: R;
   /** Gable roofs: direction of the ridge. */
   ridge?: 'x' | 'z';
 };
@@ -94,7 +94,9 @@ function arena(v: number, s: number): Part[] {
   return [
     cyl(0, 0, 0, r, 0.7, 'wall'),
     cyl(0, 0.7, 0, r * 0.66, 0.06, 'trim'),
-    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([sx, sz]) => [cyl(sx! * s * 0.42, 0, sz! * s * 0.42, 0.07, 1.25, 'trim'), box(sx! * s * 0.42, 1.25, sz! * s * 0.42, 0.2, 0.12, 0.2, 'glow')]),
+    // Floodlights stand at the back and the two side corners of the arena, never on the corner facing the camera
+    // (+x,+z), where a pole would cross the arena from the camera's point of view.
+    ...[[-1, -1], [1, -1], [-1, 1]].flatMap(([sx, sz]) => [cyl(sx! * s * 0.42, 0, sz! * s * 0.42, 0.07, 1.25, 'trim'), box(sx! * s * 0.42, 1.25, sz! * s * 0.42, 0.2, 0.12, 0.2, 'glow')]),
   ];
 }
 

@@ -29,7 +29,7 @@ export function roleColor(role: Role, district: DistrictId, variant: number): TH
   }
 }
 
-function gableGeometry(p: Part): THREE.BufferGeometry {
+function gableGeometry<R extends string>(p: Part<R>): THREE.BufferGeometry {
   const ridgeAlongX = p.ridge === 'x';
   const across = ridgeAlongX ? p.d : p.w; // width of the triangle
   const length = ridgeAlongX ? p.w : p.d; // how far the ridge runs
@@ -44,15 +44,18 @@ function gableGeometry(p: Part): THREE.BufferGeometry {
   return g.translate(p.x, p.y, p.z);
 }
 
-function partGeometry(p: Part): THREE.BufferGeometry {
+/** Small round parts (poles, trees, barrels) don't need a smooth silhouette: 8 sides is enough and halves their cost. */
+const sides = (diameter: number) => (diameter < 0.7 ? 8 : 16);
+
+function partGeometry<R extends string>(p: Part<R>): THREE.BufferGeometry {
   const centred = (g: THREE.BufferGeometry) => g.translate(p.x, p.y + p.h / 2, p.z);
   switch (p.shape) {
     case 'box':
       return centred(new THREE.BoxGeometry(p.w, p.h, p.d));
     case 'cyl':
-      return centred(new THREE.CylinderGeometry(p.w / 2, p.w / 2, p.h, 16));
+      return centred(new THREE.CylinderGeometry(p.w / 2, p.w / 2, p.h, sides(p.w)));
     case 'cone':
-      return centred(new THREE.ConeGeometry(p.w / 2, p.h, 16));
+      return centred(new THREE.ConeGeometry(p.w / 2, p.h, sides(p.w)));
     case 'pyramid':
       return centred(new THREE.ConeGeometry(p.w / Math.SQRT2, p.h, 4).rotateY(Math.PI / 4));
     case 'dome':
@@ -63,24 +66,31 @@ function partGeometry(p: Part): THREE.BufferGeometry {
 }
 
 /**
- * Merges a building's parts into ONE geometry with vertex colours (one mesh = one draw call).
- * The origin is the middle of the building's height, like the box it replaces.
+ * Merges parts into ONE geometry with vertex colours (one mesh = one draw call). `boost` may return a factor above 1
+ * (used for neon: the lit colour then clips to a bright, saturated glow).
  */
-export function buildBuildingGeometry(parts: Part[], district: DistrictId, variant: number, height: number): THREE.BufferGeometry {
+export function mergeParts<R extends string>(parts: Part<R>[], colorOf: (role: R) => THREE.Color, boost: (role: R) => number = () => 1): THREE.BufferGeometry {
   const geos = parts.map((p) => {
     // Non-indexed so extruded and primitive geometries merge; keep only the attributes we use.
     let g = partGeometry(p);
     if (g.index) g = g.toNonIndexed();
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
-    const c = roleColor(p.role, district, variant);
+    const c = colorOf(p.role);
+    const k = boost(p.role);
     const n = g.getAttribute('position').count;
     const colors = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3);
+    for (let i = 0; i < n; i++) colors.set([c.r * k, c.g * k, c.b * k], i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     return g;
   });
   const merged = mergeGeometries(geos, false);
   geos.forEach((g) => g.dispose());
+  return merged;
+}
+
+/** A building: one merged geometry whose origin is the middle of its height, like the box it replaces. */
+export function buildBuildingGeometry(parts: Part[], district: DistrictId, variant: number, height: number): THREE.BufferGeometry {
+  const merged = mergeParts(parts, (role) => roleColor(role, district, variant));
   merged.translate(0, -height / 2, 0);
   merged.computeBoundingSphere();
   return merged;

@@ -5,7 +5,7 @@ import { gotoCity, pixelHsl, pixelsHsl } from './helpers';
 
 // Needs the test-hook build: `npm run build:e2e`. Reads real rendered pixels from the canvas.
 type Api = { screenOf(id: string): { x: number; y: number } | null; slabScreen(id: string): { x: number; y: number } | null; bodyPoints(id: string): { x: number; y: number }[] };
-const point = (page: import('@playwright/test').Page, fn: 'screenOf' | 'slabScreen' | 'bodyPoints', id: string) =>
+const point = (page: import('@playwright/test').Page, fn: 'screenOf' | 'slabScreen' | 'bodyPoints' | 'groundPoint', id: string) =>
   page.evaluate(([f, i]) => (window as unknown as { __cityTest: Record<string, (i: string) => unknown> }).__cityTest[f!]!(i!), [fn, id] as const) as Promise<{ x: number; y: number } | null>;
 
 const SAMPLES = [
@@ -26,7 +26,7 @@ test('rendered colours are rich, not pastel: most of each building is saturated 
   const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b), 1 - Math.abs(a - b));
   for (const { district, block } of SAMPLES) {
     const pts = (await point(page, 'bodyPoints', block)) as unknown as { x: number; y: number }[];
-    const slab = (await point(page, 'slabScreen', district))!;
+    const slab = (await point(page, 'groundPoint', district))!;
     const want = hexToHsl(PALETTE[district].block);
     // A grid over the building's footprint: some points are gaps, doors, trim or the slab, so judge the share:
     // of the points that are not the slab/background, most must be rich and in the district's hue.

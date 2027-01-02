@@ -103,8 +103,8 @@ test('draw calls stay under 100 in every state', async ({ page }) => {
   console.log('DRAWCALLS', JSON.stringify(seen));
   for (const [state, n] of Object.entries(seen)) expect(n, state).toBeLessThan(100);
   for (const [state, n] of Object.entries(seen)) expect(n, state).toBeGreaterThan(5);
-  // One merged mesh per building: the overview must stay near its Phase 4 count (21). A jump means a building was split.
-  expect(seen.overview!, 'overview draw calls vs Phase 4 baseline of 21').toBeLessThanOrEqual(24);
+  // One merged mesh per building plus one props mesh per district: 21 (Phase 4) + 5. A bigger jump means something was split.
+  expect(seen.overview!, 'overview draw calls: Phase 4 baseline 21, plus 5 props meshes').toBeLessThanOrEqual(27);
 });
 
 test('rendering is on demand: no frames are drawn while nothing changes', async ({ page }) => {
@@ -168,4 +168,10 @@ test('final screenshots: overview, district, building, drawer', async ({ page },
   await settle(page);
   await page.waitForTimeout(400);
   await shot('building');
+  await page.getByRole('button', { name: 'Back to city' }).click();
+  await settle(page);
+  await choose(page, 'arcade');
+  await settle(page);
+  await page.waitForTimeout(400);
+  await shot('district-arcade');
 });

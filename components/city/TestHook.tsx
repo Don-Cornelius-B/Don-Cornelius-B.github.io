@@ -4,6 +4,7 @@ import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
 import * as THREE from 'three';
 import type { Block, Insets, Slab } from '@/lib/layout';
+import { districtProps } from '@/lib/props';
 import { useCity } from '@/lib/store';
 import { sceneState } from './sceneState';
 
@@ -19,6 +20,9 @@ type TestApi = {
   lift: (id: string) => number;
   isEmpty: (x: number, y: number) => boolean;
   preview: () => string | null;
+  propPick: (id: string) => { propMesh: boolean; propHits: number; slabHits: number } | null;
+  propPoint: (id: string, role: string) => { x: number; y: number } | null;
+  groundPoint: (id: string) => { x: number; y: number } | null;
   bodyPoints: (id: string) => { x: number; y: number }[];
   frames: () => number;
   dpr: () => number;
@@ -51,6 +55,42 @@ export default function TestHook({ blocks, slabs, insets }: { blocks: Block[]; s
         return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
       },
       preview: () => useCity.getState().previewId,
+      // Casts a ray straight down through the middle of a district's props: the props mesh must let it through, the slab must not.
+      propPick: (id) => {
+        const pm = sceneState.propMeshes.get(id);
+        const sm = sceneState.slabMeshes.get(id);
+        const sl = slabs.find((x) => x.id === id);
+        if (!pm || !sm || !sl) return null;
+        const rc = new THREE.Raycaster(new THREE.Vector3(sl.x, 10, sl.z), new THREE.Vector3(0, -1, 0));
+        scene.updateMatrixWorld(true);
+        return { propMesh: true, propHits: rc.intersectObject(pm, false).length, slabHits: rc.intersectObject(sm, false).length };
+      },
+      // Screen point where the first prop with this role meets the ground.
+      propPoint: (id, role) => {
+        const sl = slabs.find((x) => x.id === id);
+        const p = sl && districtProps(sl, blocks).find((q) => q.role === role);
+        if (!sl || !p) return null;
+        const v = new THREE.Vector3(sl.x + p.x, 0.02, sl.z + p.z).project(camera);
+        return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
+      },
+      // A patch of bare slab ground: clear of every building and every prop (for sampling the slab colour).
+      groundPoint: (id) => {
+        const sl = slabs.find((x) => x.id === id);
+        if (!sl) return null;
+        const props = districtProps(sl, blocks);
+        const mine = blocks.filter((b) => b.district === id);
+        for (let r = 0; r < 3.2; r += 0.2)
+          for (let a = 0; a < 24; a++) {
+            const x = Math.cos((a / 24) * Math.PI * 2) * r;
+            const z = Math.sin((a / 24) * Math.PI * 2) * r;
+            const nearBuilding = mine.some((b) => Math.abs(sl.x + x - b.x) < b.w / 2 + 0.25 && Math.abs(sl.z + z - b.z) < b.d / 2 + 0.25);
+            const nearProp = props.some((p) => Math.abs(x - p.x) < p.w / 2 + 0.2 && Math.abs(z - p.z) < (p.shape === 'box' ? p.d : p.w) / 2 + 0.2);
+            if (nearBuilding || nearProp || Math.abs(x) > sl.w / 2 - 0.4 || Math.abs(z) > sl.d / 2 - 0.4) continue;
+            const v = new THREE.Vector3(sl.x + x, 0, sl.z + z).project(camera);
+            return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
+          }
+        return null;
+      },
       // A grid of screen points over the building's footprint at low height (walls, roofs in front, trim...), for colour sampling.
       bodyPoints: (id) => {
         const b = blocks.find((x) => x.id === id);

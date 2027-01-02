@@ -28,6 +28,19 @@ describe('building shapes', () => {
     }
   });
 
+  it('puts no floodlight pole in front of the arena (from the camera\'s point of view)', () => {
+    const arena = blocks.find((b) => b.district === 'stadium' && b.kind === 'project')!;
+    const parts = buildingSpec('project', 'stadium', arena.variant, arena.w, arena.d).parts;
+    const radius = parts[0]!.w / 2;
+    const poles = parts.filter((p) => p.shape === 'cyl' && p.h > 1);
+    expect(poles.length).toBeGreaterThanOrEqual(3);
+    for (const p of poles) {
+      const depth = (p.x + p.z) / Math.SQRT2; // > 0 = nearer the camera than the arena's centre
+      const screenX = (p.x - p.z) / Math.SQRT2; // sideways on screen
+      expect(depth <= 1e-9 || Math.abs(screenX) >= radius + p.w / 2, `pole at ${p.x.toFixed(2)},${p.z.toFixed(2)}`).toBe(true);
+    }
+  });
+
   it('gives the layout the real height of each building', () => {
     for (const b of blocks) expect(b.h).toBe(buildingSpec(b.kind as 'project', b.district, b.variant, b.w, b.d).height);
   });

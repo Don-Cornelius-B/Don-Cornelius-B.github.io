@@ -10,6 +10,8 @@ import { PALETTE } from '@/lib/palette';
 import { DISTRICTS, placeById, type Place } from '@/lib/places';
 import { buildingSpec } from '@/lib/buildings';
 import { buildBuildingGeometry } from './buildingGeometry';
+import { buildPropGeometry } from './propGeometry';
+import { districtProps } from '@/lib/props';
 import { useCity } from '@/lib/store';
 import { prefersReducedMotion, sceneState } from './sceneState';
 
@@ -139,11 +141,16 @@ function BlockMesh({ block, title, tip, onTap }: { block: Block; title: string; 
   );
 }
 
-function SlabMesh({ slab, name, tip, onSelect }: { slab: Slab; name: string; tip: Tip; onSelect: Select }) {
+function SlabMesh({ slab, blocks, name, tip, onSelect }: { slab: Slab; blocks: Block[]; name: string; tip: Tip; onSelect: Select }) {
   const halo = useRef<THREE.Mesh>(null);
+  const propsMesh = useRef<THREE.Mesh>(null);
+  const slabMesh = useRef<THREE.Mesh>(null);
   const invalidate = useThree((s) => s.invalidate);
   const base = useMemo(() => new THREE.Color(PALETTE[slab.id].slab), [slab.id]);
   const rim = useMemo(() => new THREE.Color(PALETTE[slab.id].rim), [slab.id]);
+  // Static props, merged into one mesh per district. They never take a click or tap (see below).
+  const propsGeometry = useMemo(() => buildPropGeometry(districtProps(slab, blocks), slab.id), [slab, blocks]);
+  useEffect(() => () => propsGeometry.dispose(), [propsGeometry]);
   const apply = useCallback(() => {
     const h = halo.current;
     if (!h) return;
@@ -153,17 +160,22 @@ function SlabMesh({ slab, name, tip, onSelect }: { slab: Slab; name: string; tip
   }, [slab.id, invalidate]);
   useEffect(() => {
     if (halo.current) sceneState.halos.set(slab.id, halo.current);
+    if (propsMesh.current) sceneState.propMeshes.set(slab.id, propsMesh.current);
+    if (slabMesh.current) sceneState.slabMeshes.set(slab.id, slabMesh.current);
     apply();
     const unsub = useCity.subscribe(apply);
     return () => {
       unsub();
       sceneState.halos.delete(slab.id);
+      sceneState.propMeshes.delete(slab.id);
+      sceneState.slabMeshes.delete(slab.id);
     };
   }, [apply, slab.id]);
   // A building's tooltip (and hover) wins: the slab only speaks when no building is under the pointer.
   return (
     <group position={[slab.x, 0, slab.z]}>
       <mesh
+        ref={slabMesh}
         position={[0, -0.1, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -183,6 +195,10 @@ function SlabMesh({ slab, name, tip, onSelect }: { slab: Slab; name: string; tip
       >
         <boxGeometry args={[slab.w, 0.2, slab.d]} />
         <meshLambertMaterial color={base} />
+      </mesh>
+      {/* Props: decoration only. raycast is disabled so a click or tap always reaches the building or slab behind. */}
+      <mesh ref={propsMesh} geometry={propsGeometry} raycast={() => null}>
+        <meshLambertMaterial vertexColors />
       </mesh>
       {/* Focus rim: a slightly larger plate just under the slab, shown while the district is focused. Not clickable. */}
       <mesh ref={halo} position={[0, -0.13, 0]} visible={false} raycast={() => null}>
@@ -323,7 +339,7 @@ function Scene({ places, tip, onSelect }: { places: Place[]; tip: Tip; onSelect:
     <>
       <Rig places={places} slabs={slabs} blocks={blocks} />
       {slabs.map((sl) => (
-        <SlabMesh key={sl.id} slab={sl} name={DISTRICTS.find((d) => d.id === sl.id)!.name} tip={tip} onSelect={onSelect} />
+        <SlabMesh key={sl.id} slab={sl} blocks={blocks} name={DISTRICTS.find((d) => d.id === sl.id)!.name} tip={tip} onSelect={onSelect} />
       ))}
       {blocks.map((b) => (
         <BlockMesh key={b.id} block={b} title={title(b.id)} tip={tip} onTap={onTap} />
